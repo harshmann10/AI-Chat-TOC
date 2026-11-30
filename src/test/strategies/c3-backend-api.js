@@ -1,10 +1,15 @@
 /**
- * AI Chat TOC - Strategy C3: ChatGPT Backend API
+ * AI Chat TOC - Strategy C3: ChatGPT Backend API (migrated 2026-11-30)
  *
- * Tests the verified C3 contract (see NEW.md):
+ * Tests the live C3 contract (production: src/virtual.js, ALWAYS ON since v1.9.3
+ * — apiIndex/apiTotal are load-bearing for navigation; the old experimental
+ * toggle is gone and stale opt-outs are ignored):
  * - Logged-in chats at /c/{id} use GET /backend-api/conversation/{id}
- *   with Authorization: Bearer <accessToken> (opt-in via experimental toggle).
+ *   with Authorization: Bearer <accessToken> + API_FETCH_INIT hardening.
  * - Shared chats at /share/{id} use GET /backend-api/share/{id} with no token.
+ * - v1.9.4 auth ladder: a classified auth failure (401/403, or the
+ *   404-as-auth `conversation_inaccessible` body) refreshes the token once,
+ *   then escalates the workspace once via ChatGPT-Account-Id.
  * - Responses carry a `mapping` tree (walk the active branch) and, for shared
  *   chats, may also carry `linear_conversation` as fallback.
  * - Only visible user + assistant turns count; system/tool/hidden nodes excluded.
@@ -31,10 +36,13 @@ const c3ApiUrl = (path) => {
 window.TOC.TEST.STRATEGIES['c3-backend-api'] = {
     name: 'C3: ChatGPT Backend API',
     platform: 'chatgpt',
-    description: 'Fetch full conversation from ChatGPT\'s backend API (verified contract)',
+    description: 'Fetch full conversation from ChatGPT\'s backend API (live contract probe)',
 
     /**
      * Detect URL type and extract the conversation/share ID.
+     * NOTE: URL-only, exactly like production's ConversationIdentity — a DOM
+     * fallback returns the PREVIOUS chat's id while the outgoing thread is
+     * still mounted during a chat swap.
      * @returns {{kind: 'c'|'share'|null, id: string|null}}
      */
     getConversationRef() {
@@ -46,25 +54,6 @@ window.TOC.TEST.STRATEGIES['c3-backend-api'] = {
             if (m) return { kind: 'share', id: m[1] };
         } catch (e) { /* ignore */ }
         return { kind: null, id: null };
-    },
-
-    /**
-     * Legacy helper kept for harness compatibility.
-     * @returns {string|null} Conversation or share ID
-     */
-    getConversationId() {
-        const ref = this.getConversationRef();
-        if (ref.id) return ref.id;
-        // Try DOM data attribute
-        const convEl = document.querySelector('[data-conversation-id]');
-        if (convEl) return convEl.getAttribute('data-conversation-id');
-        // Try turn containers
-        const turnEl = document.querySelector('[data-testid^="conversation-turn-"]');
-        if (turnEl) {
-            const turnId = turnEl.getAttribute('data-turn-id');
-            if (turnId) return turnId;
-        }
-        return null;
     },
 
     /**
@@ -237,7 +226,7 @@ window.TOC.TEST.STRATEGIES['c3-backend-api'] = {
             } else {
                 const token = await this.resolveToken();
                 if (!token) {
-                    notes.push('No access token available (toggle off or logged out)');
+                    notes.push('No access token available (logged out or session unavailable)');
                 } else {
                     notes.push('Access token resolved (session-scoped, not persisted)');
                     try {

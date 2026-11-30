@@ -1,13 +1,24 @@
 /**
  * AI Chat TOC - Test Harness
- * Master controller for testing virtualization strategies.
- * 
- * USAGE (in browser console on ChatGPT):
- *   window.__TOC_TEST__.run('c1-prompt-bars')    // Test one strategy
+ * Master controller for testing outline/navigation strategies.
+ *
+ * USAGE (in the extension's console context on ChatGPT — DevTools top-left
+ * dropdown, the context INSIDE the extension, so window.TOC is live):
+ *   window.__TOC_TEST__.listStrategies()           // List strategies
+ *   window.__TOC_TEST__.run('c8-native-jump')      // Test one strategy
  *   window.__TOC_TEST__.runAll()                   // Test all strategies
- *   window.__TOC_TEST__.runAll({ fullScan: true }) // Full scroll scan
+ *   window.__TOC_TEST__.runAll({ fullScan: true }) // Full scroll sweep
  *   window.__TOC_TEST__.report()                   // Show comparison table
  *   window.__TOC_TEST__.reportMarkdown()           // Copy markdown report
+ *
+ * STRATEGY ROSTER (2026-11-30 migration):
+ *   c3-backend-api  — live backend-api contract probe
+ *   c4-fiber-nav    — experimental React-fiber probe (NOT load-bearing)
+ *   c6-dom-store    — active-thread DOM scan (new-UI selectors)
+ *   c7-scroll-scan  — logical-axis sweep (window.TOC.scroll)
+ *   c8-native-jump  — end-to-end production Navigator probe (v1.9.4)
+ * REMOVED: c1-prompt-bars (ChatGPT deleted the prompt-bar UI; production C1
+ * was removed in v1.9.2 and the harness strategy retired in v1.9.4).
  */
 
 window.TOC = window.TOC || {};
@@ -123,9 +134,9 @@ window.__TOC_TEST__ = new (window.TOC.TEST.Harness)();
 console.log('✅ AI Chat TOC Test Harness loaded!');
 console.log('📖 Usage:');
 console.log('   window.__TOC_TEST__.listStrategies()     // List available strategies');
-console.log('   window.__TOC_TEST__.run("c1-prompt-bars") // Test one strategy');
+console.log('   window.__TOC_TEST__.run("c8-native-jump") // Test one strategy');
 console.log('   window.__TOC_TEST__.runAll()              // Test all strategies');
-console.log('   window.__TOC_TEST__.runAll({ fullScan: true }) // Full scroll scan');
+console.log('   window.__TOC_TEST__.runAll({ fullScan: true }) // Full scroll sweep');
 console.log('   window.__TOC_TEST__.report()              // Show comparison table');
 console.log('   window.__TOC_TEST__.reportMarkdown()      // Copy markdown report');
 console.log('   window.__TOC_TEST__.save()                // Save to localStorage');

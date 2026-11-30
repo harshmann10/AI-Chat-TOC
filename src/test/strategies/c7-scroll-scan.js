@@ -1,13 +1,24 @@
 /**
- * AI Chat TOC - Strategy C7: Scroll-and-Capture Scan
- * 
+ * AI Chat TOC - Strategy C7: Scroll-and-Capture Scan (migrated 2026-11-30)
+ *
+ * Migrated to the redesigned ChatGPT UI (v1.9.4 test-harness migration):
+ * - ALL scrolling routes through window.TOC.scroll (logical axis: 0 = oldest,
+ *   maxTop = newest). NEVER raw scrollTop — ChatGPT's thread scroller has
+ *   flipped between `column` and `column-reverse`, and on `column-reverse`
+ *   the native range is [-maxTop, 0]: a positive assignment is silently
+ *   clamped and does nothing.
+ * - Capture uses window.TOC.dom.activeTurns() (ACTIVE conversation only) —
+ *   a document-wide turn query absorbs the outgoing chat's still-mounted
+ *   turns during a swap.
+ * - Turn identity = data-turn-key (== the turn-anchor user-message UUID);
+ *   positions are logical, comparable across pages/steps.
+ *
  * HOW IT WORKS:
- * Programmatically scroll from top to bottom of the conversation,
- * capturing messages at each position. Uses UUID deduplication to
- * avoid duplicates. Inspired by chatgpt-chat-exporter's approach.
- * 
- * DATA SOURCE: Live DOM (walks entire conversation)
- * NAVIGATION: Offset-based scroll (after scan completes)
+ * Programmatically sweep the conversation (logical 0 → maxTop), capturing
+ * turns at each stop, deduplicating by turn key.
+ *
+ * DATA SOURCE: Live DOM (walks the mounted windows)
+ * NAVIGATION: Logical scroll (layout-independent)
  */
 
 window.TOC = window.TOC || {};
@@ -17,13 +28,32 @@ window.TOC.TEST.STRATEGIES = window.TOC.TEST.STRATEGIES || {};
 window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
     name: 'C7: Scroll-and-Capture Scan',
     platform: 'all',
-    description: 'Programmatic top-to-bottom scroll, capture at each stop, deduplicate by UUID',
+    description: 'Logical-axis sweep, capture per stop, dedupe by turn key',
+
+    /** Resolve the ChatGPT selector table (extension present) or defaults. */
+    chatgptSelectors() {
+        const sel = (window.TOC && window.TOC.SELECTORS && window.TOC.SELECTORS.chatgpt) || null;
+        return {
+            turnContainer: sel ? sel.turnContainerNew : '[data-turn-key]',
+            turnKeyAttr: sel ? sel.turnKeyAttr : 'data-turn-key',
+            userMessage: sel ? sel.userMessageNew : '[data-user-message-bubble]',
+            assistantMessage: sel ? sel.assistantMessageNew : '[data-markdown-text-style="assistant-message"]',
+        };
+    },
 
     /**
-     * Find the main scroll container.
+     * Find the scroll container: the ACTIVE thread scroller first, generic
+     * fallback for other platforms / bare harness.
      * @returns {Element|null}
      */
     findScrollContainer() {
+        const dom = (window.TOC && window.TOC.dom) ? window.TOC.dom : null;
+        if (dom && typeof dom.threadContainer === 'function') {
+            try {
+                const c = dom.threadContainer();
+                if (c) return c;
+            } catch (e) { /* fall through */ }
+        }
         return document.querySelector('main') ||
             Array.from(document.querySelectorAll('div')).find(d =>
                 d.scrollHeight > 5000 && d.clientHeight < 2000
@@ -31,37 +61,34 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
     },
 
     /**
-     * Capture currently rendered messages.
-     * @param {Set} seenIds - Deduplication set
-     * @returns {object[]} New messages found
+     * Capture currently rendered turns of the ACTIVE conversation.
+     * @param {Set} seenIds - Deduplication set (turn keys)
+     * @returns {object[]} New turns found
      */
-    captureCurrentMessages(seenIds) {
+    captureCurrentTurns(seenIds) {
         const newMessages = [];
+        const sel = this.chatgptSelectors();
+        const dom = (window.TOC && window.TOC.dom) ? window.TOC.dom : null;
 
-        // ChatGPT selectors
-        const turnContainers = document.querySelectorAll('[data-testid^="conversation-turn-"]');
+        let turns = null;
+        if (dom && typeof dom.activeTurns === 'function') {
+            try { turns = dom.activeTurns(); } catch (e) { turns = null; }
+        }
+        if (!turns) turns = Array.from(document.querySelectorAll(sel.turnContainer));
 
-        for (const turn of turnContainers) {
-            const turnId = turn.getAttribute('data-turn-id') || turn.getAttribute('data-testid');
-            const turnNum = turn.getAttribute('data-testid')?.match(/(\d+)/)?.[1];
-
-            const userMsg = turn.querySelector('[data-message-author-role="user"]');
-            const assistantMsg = turn.querySelector('[data-message-author-role="assistant"]');
-
-            const userMsgId = userMsg?.getAttribute('data-message-id');
-            const assistantMsgId = assistantMsg?.getAttribute('data-message-id');
-
-            // Use stable UUID as key, fallback to turnId
-            const key = userMsgId || assistantMsgId || turnId;
+        for (const turn of turns) {
+            const turnId = turn.getAttribute(sel.turnKeyAttr) || '';
+            const key = turnId || (turn.offsetTop + 'x' + turn.offsetHeight);
+            const userMsg = turn.querySelector(sel.userMessage);
+            const assistantMsg = turn.querySelector(sel.assistantMessage);
 
             if (key && !seenIds.has(key)) {
                 seenIds.add(key);
                 newMessages.push({
                     key,
-                    turnNum: turnNum ? parseInt(turnNum) : null,
-                    userText: userMsg?.textContent?.trim() || '',
-                    assistantText: assistantMsg?.textContent?.trim() || '',
-                    offsetTop: turn.offsetTop + (turn.closest('main')?.scrollTop || 0),
+                    turnId,
+                    userText: (userMsg && userMsg.textContent ? userMsg.textContent : '').trim(),
+                    assistantText: (assistantMsg && assistantMsg.textContent ? assistantMsg.textContent : '').trim(),
                     height: turn.offsetHeight
                 });
             }
@@ -73,9 +100,9 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
     /**
      * Run the strategy.
      * @param {object} opts - Options
-     * @param {boolean} opts.fullScan - If true, actually scroll through the conversation
-     * @param {number} opts.maxSteps - Maximum scroll steps
-     * @param {number} opts.stepDelay - Delay between scroll steps (ms)
+     * @param {boolean} opts.fullScan - If true, actually sweep the conversation
+     * @param {number} opts.maxSteps - Maximum sweep steps
+     * @param {number} opts.stepDelay - Delay between sweep steps (ms)
      * @returns {object} Standardized test result
      */
     async run(opts = {}) {
@@ -84,6 +111,7 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
         const fullScan = opts.fullScan || false;
         const maxSteps = opts.maxSteps || 30;
         const stepDelay = opts.stepDelay || 200;
+        const S = (window.TOC && window.TOC.scroll) ? window.TOC.scroll : null;
 
         try {
             const scrollContainer = this.findScrollContainer();
@@ -105,43 +133,72 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
             const scrollHeight = scrollContainer.scrollHeight;
             const clientHeight = scrollContainer.clientHeight;
             const isVirtualized = scrollHeight / clientHeight > 5;
+            const hasLogical = !!(S && typeof S.getLogical === 'function' && typeof S.setLogical === 'function');
 
             notes.push(`Scroll height: ${scrollHeight}`);
             notes.push(`Virtualized: ${isVirtualized ? 'YES' : 'NO'}`);
+            notes.push(hasLogical ? 'Scroll: logical axis (window.TOC.scroll)' : 'Scroll: raw scrollTop fallback');
 
             if (!fullScan) {
                 // Quick mode: just capture what's currently rendered
-                const captured = this.captureCurrentMessages(seenIds);
+                const captured = this.captureCurrentTurns(seenIds);
                 allMessages.push(...captured);
-                notes.push(`Quick scan: found ${captured.length} messages`);
+                notes.push(`Quick scan: found ${captured.length} turns`);
+            } else if (hasLogical) {
+                // Full sweep on the LOGICAL axis: 0 (oldest) → maxTop (newest).
+                // scrollHeight grows as pages lazy-load mid-sweep — re-aim each
+                // step with the CURRENT maxTop instead of a precomputed range.
+                const savedLogical = S.getLogical(scrollContainer);
+                let logicalMax = (typeof S.maxTop === 'function') ? S.maxTop(scrollContainer) : clientHeight * 10;
+                const step = Math.max(clientHeight * 0.8, 300);
+                const estimatedSteps = Math.min(Math.ceil(logicalMax / step) + 4, maxSteps);
+
+                notes.push(`Full sweep: ~${estimatedSteps} steps of ${Math.round(step)}px, ${stepDelay}ms delay`);
+
+                S.setLogical(scrollContainer, 0);
+                await new Promise(r => setTimeout(r, 300));
+
+                for (let stepIndex = 0; stepIndex < estimatedSteps; stepIndex++) {
+                    allMessages.push(...this.captureCurrentTurns(seenIds));
+
+                    // Re-aim: maxTop moves as the virtualizer refines heights.
+                    try { logicalMax = (typeof S.maxTop === 'function') ? S.maxTop(scrollContainer) : logicalMax; } catch (e) { /* keep */ }
+                    const nextLogical = S.getLogical(scrollContainer) + step;
+                    if (typeof logicalMax === 'number' && nextLogical > logicalMax) {
+                        S.setLogical(scrollContainer, logicalMax);
+                        await new Promise(r => setTimeout(r, stepDelay));
+                        allMessages.push(...this.captureCurrentTurns(seenIds));
+                        notes.push(`Reached logical end (${Math.round(logicalMax)}) after ${stepIndex + 1} steps`);
+                        break;
+                    }
+                    S.setLogical(scrollContainer, nextLogical);
+                    await new Promise(r => setTimeout(r, stepDelay));
+                }
+
+                // Restore the logical position (same axis — layout-independent).
+                S.setLogical(scrollContainer, savedLogical);
+                notes.push(`Restored logical position to ${Math.round(savedLogical)}`);
             } else {
-                // Full scan: scroll top to bottom
+                // Raw fallback (non-ChatGPT platforms): legacy top-to-bottom.
                 const savedScrollTop = scrollContainer.scrollTop;
                 const scrollStep = Math.max(clientHeight * 0.8, 300);
                 const totalSteps = Math.min(Math.ceil(scrollHeight / scrollStep), maxSteps);
 
-                notes.push(`Full scan: ${totalSteps} steps, ${stepDelay}ms delay`);
+                notes.push(`Full scan (raw): ${totalSteps} steps, ${stepDelay}ms delay`);
 
-                // Scroll to top
                 scrollContainer.scrollTop = 0;
                 await new Promise(r => setTimeout(r, 300));
 
-                // Capture at each position
-                for (let step = 0; step < totalSteps; step++) {
-                    const captured = this.captureCurrentMessages(seenIds);
-                    allMessages.push(...captured);
-
+                for (let stepIndex = 0; stepIndex < totalSteps; stepIndex++) {
+                    allMessages.push(...this.captureCurrentTurns(seenIds));
                     scrollContainer.scrollTop += scrollStep;
                     await new Promise(r => setTimeout(r, stepDelay));
                 }
 
-                // Final capture at bottom
                 scrollContainer.scrollTop = scrollHeight;
                 await new Promise(r => setTimeout(r, 300));
-                const finalCaptured = this.captureCurrentMessages(seenIds);
-                allMessages.push(...finalCaptured);
+                allMessages.push(...this.captureCurrentTurns(seenIds));
 
-                // Restore scroll position
                 scrollContainer.scrollTop = savedScrollTop;
                 notes.push(`Restored scroll position to ${savedScrollTop}`);
             }
@@ -156,14 +213,14 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
                 messagesFound: allMessages.length,
                 userMessages: userMessages.length,
                 assistantMessages: assistantMessages.length,
-                hasStableIds: allMessages.some(m => m.key && !m.key.startsWith('conversation-turn')),
+                hasStableIds: allMessages.some(m => m.turnId),
                 hasFullText: allMessages.some(m => (m.userText + m.assistantText).length > 200),
                 hasTruncatedText: false,
                 hasAssistantContent: assistantMessages.length > 0,
                 navigationWorks: true,
-                navigationMethod: 'offset-based',
+                navigationMethod: 'logical-scroll',
                 timeMs: window.TOC.TEST.Metrics.endTimer(startTime),
-                domNodesScanned: document.querySelectorAll('[data-testid^="conversation-turn-"]').length,
+                domNodesScanned: document.querySelectorAll('[data-turn-key]').length,
                 reliability: fullScan ? 'high' : 'medium',
                 notes
             });
@@ -176,7 +233,7 @@ window.TOC.TEST.STRATEGIES['c7-scroll-scan'] = {
                 error: e.message,
                 timeMs: window.TOC.TEST.Metrics.endTimer(startTime),
                 reliability: 'low',
-                notes: [e.stack?.split('\n')[1]?.trim() || '']
+                notes: [e.stack && e.stack.split('\n')[1] ? e.stack.split('\n')[1].trim() : '']
             });
         }
     }

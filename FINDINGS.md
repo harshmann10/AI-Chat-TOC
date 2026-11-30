@@ -1,8 +1,16 @@
 # 🧪 AI Chat TOC — Findings & Handoff
 
-> **Last updated:** 2026-11-10
-> **Environment:** Windows · Microsoft Edge · ChatGPT redesigned conversation UI
-> **Extension under test:** AI Chat TOC **1.9.3** loaded unpacked from `dist/chrome_test` (Web Store copy **1.9.1** may also be installed — see §5 gotcha)
+> **Last updated:** 2026-11-30
+> **Environment:** Windows · Microsoft Edge (browse MCP agent tabs) · ChatGPT redesigned conversation UI
+> **Extension under test:** AI Chat TOC **1.9.3** (shipped) — v1.9.4 plan pre-verified, not yet implemented (see [`PLAN.md`](PLAN.md))
+
+## Shipped history (condensed — details in git history and GitHub Releases)
+
+- **v1.9.0–1.9.1**: TOC architecture (C1–C7 strategies, C3 API-first outline as opt-in, cache, UI polish, release pipeline).
+- **v1.9.2** (2026-10-11): restored the TOC on ChatGPT's redesigned virtualized UI (new turn selectors, reverse-scroll helpers, chat-switch scoping, dead prompt-bar code removed).
+- **v1.9.3** (2026-11-09): distant-target navigation fix — ChatGPT lazy-loads older messages in ~10-turn pages only while the viewport dwells at the oldest boundary; the old jump's stuck-reversal caused the "goes up, down somewhat and just stop" symptom. Shipped the pagination hold + re-pin, far-target ratio re-pinning, giant-turn start-align, instant scan start, re-click cancel, navigation feedback. Also made the Conversation API unconditional (settings toggle removed).
+- Superseded docs: `PLAN.md` previously held the v1.9.0 research plan (`git show 528ad23:PLAN.md`); `CHANGELOG_PROGRESS.md` held the working status through v1.9.3 (`git show ef667a7:CHANGELOG_PROGRESS.md`) — both retired 2026-11-30 in favor of this file + `PLAN.md`.
+
 
 ---
 
@@ -244,6 +252,75 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
 ---
 
 # 📋 PART 6 — Next steps
+
+## v1.9.4 pre-implementation verification (2026-11-30, live via browse MCP) ✅
+
+> Full build plan lives in [`PLAN.md`](PLAN.md) § "v1.9.4 Implementation Plan" (the current
+> implementation checklist).
+> This section records the discoveries behind it. All checks were READ-ONLY (no code changes).
+
+### 1. Native `?message=<uuid>` permalink routing — VERIFIED, the v1.9.4 headline mechanism
+
+- `history.pushState/replaceState(null, '', ?message=<uuid>)` + a synthetic
+  `PopStateEvent('popstate')` makes **ChatGPT's own router** materialize the target:
+  on a fresh 265-node chat it loaded **all** lazy pages in seconds (scrollHeight 10.7k → 106k px).
+  Compare: our v1.9.3 pagination hold needed ~25 s of pin/re-pin for the same oldest-target jump.
+- **Landing model**: the router resolves the **containing turn** for ANY node id — verified for a
+  user prompt (exact turn) and for an assistant sub-node (pos 130 → its turn at pos 107 mounted,
+  with the answer content inside it in the DOM). Every TOC row's `turnId` == its turn's
+  `data-turn-key` == the turn-anchor user-message uuid, so the jump always uses `msg.turnId`.
+- Both `pushState` and `replaceState` trigger the router → use `replaceState` (no back-button
+  pollution). The router also appears to normalize the param away after settling.
+- Source of the idea: luna-toc (Leo7805/luna-toc, Nov 26 commit). Their weakness we must not copy:
+  no fallback when native routing fails — ours falls through to the ratio jump / pagination hold.
+
+### 2. C3 fetcher gaps — confirmed live (from chatgpt-chat-exporter research)
+
+- **404-as-auth**: a conversation the account can't access returns
+  `404 { detail: { code: "conversation_inaccessible", can_retry: false, message: "You don't have access…" } }`
+  — NOT 401/403. Our candidate loop treats it as "candidate failed" and silently skips to pagination
+  instead of refreshing the token. Same class: `invalid_token`, `token_expired`, `account_deactivated`.
+- **`/backend-api/accounts/check/v4-2023-04-27`** (credentials only) →
+  `{ accounts: { <id>: { account: { account_id, … } } }, account_ordering: [...] }` — needed for
+  `ChatGPT-Account-Id` workspace escalation. User is Free/Plus, so this ships defensive-only.
+- `num_turns=100` is already in our paginated endpoint — no change needed there.
+- Timeout gap confirmed by code read: `fetchWithTimeout` clears its timer when headers arrive, so a
+  stalled `res.json()` hangs outside the budget forever.
+
+### 3. SPA trap for native routing (code audit — must fix in Step 2)
+
+- Safe: `ConversationIdentity` extracts the id from `/c/<id>` only, and StoreManager's reset
+  callback guards on id change → a query-only URL change does NOT reset the store (verified live:
+  TOC intact, no reset, after a `?message=` jump).
+- **Trap**: `main.js` line ~833 router callback fires on EVERY href change — it clears the TOC rows
+  immediately and `Virtual.destroy()` + re-init ~300 ms later. Cache hydration hides the flicker, but
+  `destroy()` invalidates the nav generation, which would abort an in-flight native jump.
+  **The callback must be gated on actual conversation-id change before native routing can work.**
+
+### 4. Browser automation note (supersedes §5's chrome-devtools guidance)
+
+- The `chrome-devtools-mcp` namespace is no longer available in the agent catalog. The working path
+  is the **browse MCP** (`tools.browse.*`, connected to Edge via the browse extension):
+  background tabs via `navigate({ group, url })`, and `eval` with `world: "main"` for page-world
+  probes (history manipulation, authenticated backend-api fetches, token from `/api/auth/session`).
+- Gotcha: `browse.console` capture does NOT include content-script (isolated-world) logs — verify
+  extension behavior via DOM state (`#toc-extension`, `[data-turn-key]` mounts, scroll position),
+  not the console.
+- Gotcha 2 (added 2026-11-30 during v1.9.4 verification): **verify navigation with REAL trusted
+  clicks** (`browse.click`), not synthetic `el.click()` from an automation world — synthetic
+  clicks gave inconsistent early-load results (a real click at ~2 s after load jumped in 3 s
+  while synthetic ones intermittently no-op'd during the store-reset moment).
+- Gotcha 3: a `#hash` residue in the tab URL persists across `location.reload()` — it made
+  "URL changed" observations ambiguous in several probes. Navigate to the clean URL before
+  URL-transition instrumentation.
+
+### 5. v1.9.4 Steps 1–4 implemented & verified (2026-11-30)
+
+Full results table in [`PLAN.md`](PLAN.md) § "v1.9.4 live verification results". Headlines:
+oldest-target jump **~25 s → 2.5–3.1 s** (native `?message=` routing, all pages router-loaded),
+fast path 758–819 ms, scan start/stop + chat-switch A→B→A clean, TOC rows intact during jumps
+(conversation-id gating works). New discovery: the **router-boot swallow window** (~2 s after a
+SPA load) — fixed with a one-shot re-dispatch at ~3 s + early native-phase exit at ~8 s.
 
 ## Navigation root cause — DISTANT TARGETS (2026-11-09, live via chrome-devtools MCP) 🔴→📐
 

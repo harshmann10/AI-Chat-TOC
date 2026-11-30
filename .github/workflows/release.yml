@@ -42,10 +42,13 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          # Required: without this the tagged ref is fetched WITHOUT the annotated
-          # tag object, so `git tag --format='%(contents)'` returns the COMMIT
-          # message and the release title/notes fall back to "Release <tag>".
           fetch-tags: true
+
+      # Required: actions/checkout flattens tag-push refs to lightweight tags
+      # pointing directly to the commit SHA. Fetching tags explicitly restores
+      # the true annotated tag objects so %(contents) yields the release notes.
+      - name: Fetch tag annotations
+        run: git fetch --tags --force
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -80,9 +83,14 @@ jobs:
           # 2. Extract Tag Annotation Message if available
           $tagMsg = ""
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-              $rawMsg = git tag -l --format='%(contents)' $tag
-              if ($rawMsg) {
-                  $tagMsg = $rawMsg.Trim()
+              $tagType = (git cat-file -t $tag 2>$null)
+              if ($tagType -and $tagType.Trim() -eq 'tag') {
+                  $rawMsg = git tag -l --format='%(contents)' $tag
+                  if ($rawMsg) {
+                      $tagMsg = $rawMsg.Trim()
+                  }
+              } else {
+                  Write-Host "Notice: $tag is not an annotated tag object (type: '$tagType')."
               }
           }
 

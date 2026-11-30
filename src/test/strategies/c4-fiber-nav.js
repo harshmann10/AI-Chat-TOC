@@ -1,13 +1,19 @@
 /**
- * AI Chat TOC - Strategy C4: React Fiber Virtualizer Bridge
+ * AI Chat TOC - Strategy C4: React Fiber Virtualizer Bridge (migrated 2026-11-30)
  * 
  * HOW IT WORKS:
  * Walk the React fiber tree to find the virtualizer's internal API
  * (scrollToIndex, scrollToItem, scrollToOffset). This gives us precise
  * navigation without guessing scroll positions.
  * 
+ * STATUS (2026-11-30): EXPERIMENTAL PROBE ONLY — not adopted as load-bearing
+ * (fragile across React updates, needs MAIN-world for real calls, conflicts
+ * with Firefox MV2). Start points updated to the redesigned 2026-10+ UI
+ * (.thread-scroll-container / [data-turn-key]); the legacy #thread and
+ * conversation-turn testids are dead.
+ * 
  * DATA SOURCE: React internal state (fiber tree)
- * NAVIGATION: Direct virtualizer API call (scrollToIndex)
+ * NAVIGATION: Direct virtualizer API call (scrollToIndex) — detection only here
  */
 
 window.TOC = window.TOC || {};
@@ -124,12 +130,12 @@ window.TOC.TEST.STRATEGIES['c4-fiber-nav'] = {
         let domNodesScanned = 0;
 
         try {
-            // Find starting points for fiber walk
+            // Find starting points for fiber walk (redesigned UI first — the
+            // legacy #thread / conversation-turn testids no longer exist).
             const startPoints = [
-                document.querySelector('#thread'),
-                document.querySelector('main'),
-                document.querySelector('[data-scroll-root]'),
-                document.querySelector('[data-testid^="conversation-turn-"]')
+                document.querySelector('.thread-scroll-container'),
+                document.querySelector('[data-turn-key]'),
+                document.querySelector('main')
             ].filter(Boolean);
 
             domNodesScanned = document.querySelectorAll('*').length;

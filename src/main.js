@@ -830,7 +830,18 @@ const SITES = {
             // destroy() invalidates the nav generation + cancels pending C6/C7/saves;
             // init() then hydrates the new chat's cache before C1/C6.
             if (window.TOC.ConversationIdentity) {
+                // v1.9.4: gate on an ACTUAL conversation-id change. The
+                // callback previously fired on every href change — including
+                // the query-only writes our native permalink routing makes
+                // (?message=…) — tearing down Virtual mid-jump
+                // (destroy() invalidates the nav generation) and pointlessly
+                // rebuilding the TOC on other query-param changes. A null id
+                // (home / non-chat URL) always passes, so a
+                // chat → home → same chat round-trip still re-initializes.
+                let lastRoutedConvId = null;
                 window.TOC.ConversationIdentity.onUrlChange((newId, newUrl) => {
+                    if (newId && newId === lastRoutedConvId) return;
+                    lastRoutedConvId = newId;
                     console.log(`[TOC Router] URL changed to ${newUrl}, re-initializing`);
                     // Drop the previous chat's rows IMMEDIATELY. Re-init below
                     // repopulates from cache/DOM (usually within a frame), but
