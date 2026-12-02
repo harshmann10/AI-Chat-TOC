@@ -40,7 +40,7 @@ Long AI threads easily span dozens of prompts, deep problem-solving explorations
 | :--- | :--- |
 | **Endless Scroll Fatigue**<br>Finding an earlier prompt in a 50+ message conversation requires exhausting manual mouse scrolling. | **Instant 1-Click Message Jump**<br>A floating, draggable outline lists every query. Click any item to jump straight to it with a smooth flash highlight. |
 | **DOM Virtualization Message Loss**<br>ChatGPT unmounts off-screen messages to save memory, making native browser <kbd>Ctrl</kbd>+<kbd>F</kbd> and scrolling fail on long threads. | **Virtualization Engine & Backend API Sync**<br>Hybrid scanning combines ChatGPT's conversation tree API with live DOM observers, capturing complete outlines even for unmounted turns. |
-| **Screen Clutter on Narrow Displays**<br>Static sidebars permanently consume horizontal reading space and clash with web app layouts. | **Draggable, Resizable & Compact Mode**<br>Freely reposition anywhere, resize bidirectionally, collapse to an ultra-compact number grid (`[1] [2] [3]`), or minimize to a corner pill. |
+| **Screen Clutter on Narrow Displays**<br>Static sidebars permanently consume horizontal reading space and clash with web app layouts. | **Floating, Resizable & Sticky Dock Mode**<br>Freely reposition anywhere, resize bidirectionally, minimize to a corner pill, or optionally pin to the left/right screen edge as a full-height column. |
 | **Laggy Outlines on Return**<br>Revisiting past conversations forces users to wait while the page slowly rescans and re-renders. | **Persistent Outline Cache (LRU)**<br>Chat outlines are saved locally in persistent storage, rendering instantly (< 50ms) with seamless background sync. |
 | **Fragmented Platform Navigation**<br>Every AI provider uses different layouts, and ChatGPT even deleted its own native prompt-navigation UI. | **One Unified, Polished Interface**<br>Consistent shortcuts, dark/light themes, and automatic native accent matching across all 5 major platforms. |
 
@@ -65,15 +65,15 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 ### 1. 🧭 Interactive Outline & Precision Jump
 - **Complete Conversation Tree**: Lists all your prompts in an organized, numbered sequence.
 - **Precision Scroll Engine**: Overcomes ChatGPT's virtualized thread (layout-agnostic — handles both the classic and `column-reverse` scrollers) and its lazy-loaded older pages: distant jumps pin the top boundary, let ChatGPT paginate older messages in, and re-aim by exact API position until the target is mounted.
-- **Visual Feedback & Re-Click Cancel**: The clicked TOC row or compact badge pulses while navigating, and re-clicking it or scrolling immediately cancels navigation.
+- **Visual Feedback & Re-Click Cancel**: The clicked TOC row pulses while navigating with live footer progress, and re-clicking it or scrolling immediately cancels navigation.
 - **Visual Spotlight**: Briefly highlights the target message when reached so your eyes locate it instantly.
 
 ---
 
-### 2. 🍱 Compact Navigation Mode
-- **Adaptive Number Grid**: Press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> to transform the sidebar into a minimal, space-saving pill grid (`[1]` `[2]` `[3]`).
-- **Zero-Jitter Hover Cards**: Hover over any pill badge to instantly view the question text and AI answer preview card.
-- **Fluid Layout**: Automatically flows across columns based on window width.
+### 2. 📌 Sticky / Docked Mode (Optional)
+- **Full-Height Edge Pinning**: Enable **Sticky / Docked Mode** in popup Settings to pin the TOC as an overlay column along the **Left** or **Right** edge of the screen.
+- **1-Click Page Toggle**: Once enabled in Settings, a pin button appears in the TOC header so you can unpin back to your saved floating position/size and re-pin in one click anytime.
+- **Zero Crowding by Default**: Disabled by default so floating-mode users keep a minimal 3-button header.
 
 ---
 
@@ -104,7 +104,19 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 - **Frosted Glass Backdrop**: High-performance backdrop blur blending smoothly into light and dark interfaces.
 - **Free Floating & Memory**: Drag the header to position the TOC anywhere; positions are remembered per-platform.
 - **Bidirectional Resize**: Drag the corner handles to resize width and height freely with dynamic text reflow. Double-click corner handles to reset to defaults.
-- **Theme Matching**: Supports Light, Dark, and System modes with 7 distinct accent palettes (Emerald, Sapphire, Teal, Sunset, Slate, Rose, Violet).
+- **Theme Matching & Custom Accent Colors**: Supports Light, Dark, and System modes, 7 curated accent palettes (Emerald, Sapphire, Teal, Sunset, Slate, Rose, Violet) plus any custom hex color, a live mini preview, and 1-click "Apply to all" per-platform or unified styling.
+
+---
+
+## 🆕 What's New in v2.0
+
+- **⚡ Instant distant-message jumps on ChatGPT** — clicking a TOC row now hands off to ChatGPT's own permalink router (`?message=`). Messages that previously took ~25 s of page-crawling to reach now load in **~3 s**, with ChatGPT lazy-loading every missing page itself. The scroll-strategy engine remains as an automatic fallback.
+- **📌 Optional Sticky / Docked Mode** — enable in Settings to pin the TOC as a full-height left/right overlay column with a 1-click pin/unpin button in the header (replaces the retired Compact Mode).
+- **🎨 Redesigned Theme Picker & Custom Colors** — active-tab-aware platform pills, a live mini TOC preview, 1-click "Apply to all", dynamic popup accent colors, and an inline rainbow hue + `#HEX` custom color picker with automatic dark/light contrast tuning.
+- **⚡ Buttery Drag & Resize** — `rAF`-coalesced GPU `translate3d()` dragging with pointer capture and suspended backdrop blur during motion.
+- **🛡️ Hardened conversation API** — request deadlines now cover body downloads (not just headers), redirects to login pages are refused, and an auth-retry ladder (token refresh → workspace escalation) handles access errors instead of silently degrading to a partial outline.
+- **🎯 Smarter navigation feedback** — a stability window confirms the target turn actually landed before reporting success, a React-safe overlay highlight marks the landed turn, boundary re-pinning gets a scroll pulse that un-sticks lazy-page loading, and the directional sweep is capped against oscillation.
+- **🧭 Cleaner URLs** — permalink params are cleaned up after every jump; query-only URL changes no longer rebuild the outline.
 
 ---
 
@@ -151,7 +163,6 @@ You can also download pre-built release packages from **[GitHub Releases](https:
 | Action | Windows / Linux | macOS | Configurable |
 | :--- | :--- | :--- | :--- |
 | **Toggle TOC Visibility** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | ✅ Yes |
-| **Toggle Compact Mode** | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> | ✅ Yes |
 | **Clear Search / Close Menus** | <kbd>Escape</kbd> | <kbd>Escape</kbd> | — |
 
 ### Customizing Shortcuts:
@@ -187,7 +198,7 @@ AI Chat TOC/
 │   ├── popup.html             # Extension settings modal UI
 │   ├── popup.css              # Glassmorphic settings styling
 │   ├── popup.js               # Settings interactions, theme switches & cache inspector
-│   ├── style.css              # Complete TOC sidebar styles, compact mode & keyframe animations
+│   ├── style.css              # Complete TOC sidebar styles, docked mode & keyframe animations
 │   └── test/                  # Architecture test harness (excluded from production builds)
 ├── icons/                     # Extension branding icons (48x48, 128x128)
 ├── manifests/

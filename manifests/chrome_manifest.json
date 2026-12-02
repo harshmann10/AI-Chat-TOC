@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Chat TOC",
-  "version": "1.9.3",
+  "version": "2.0.0",
   "description": "Adds a Table of Contents to ChatGPT, Gemini, Perplexity, Claude, and Grok",
   "icons": {
     "48": "icons/icon48.png",
@@ -18,13 +18,6 @@
         "mac": "MacCtrl+Shift+F"
       },
       "description": "Toggle Table of Contents"
-    },
-    "toggle-compact-mode": {
-      "suggested_key": {
-        "default": "Alt+Shift+C",
-        "mac": "Alt+Shift+C"
-      },
-      "description": "Toggle Compact Navigation Mode"
     }
   },
   "action": {
@@ -55,11 +48,11 @@
         "main.js",
         "test/metrics.js",
         "test/reporter.js",
-        "test/strategies/c1-prompt-bars.js",
         "test/strategies/c3-backend-api.js",
         "test/strategies/c4-fiber-nav.js",
         "test/strategies/c6-dom-store.js",
         "test/strategies/c7-scroll-scan.js",
+        "test/strategies/c8-native-jump.js",
         "test/test-harness.js"
       ],
       "css": ["style.css"],

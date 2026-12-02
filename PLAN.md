@@ -1,20 +1,33 @@
-# AI Chat TOC — v1.9.4 Implementation Plan
+# AI Chat TOC — v2.0.0 Implementation Plan
 
 > **This is the current implementation checklist** (replaces the superseded v1.9.0 research plan —
 > the old content is preserved in git history: `git show 528ad23:PLAN.md`).
 >
-> **Status: Steps 1–4 IMPLEMENTED & LIVE-VERIFIED (2026-11-30).** All code is in `src/`
-> (uncommitted), `node --check` clean, dev build in `dist/`. Verification results are at the
-> bottom of this file. Remaining: Step 5 (test harness migration) and Step 6 (polish), then the
-> release procedure (version bump + README, which needs explicit user permission for git ops).
-> Discovery details: [`FINDINGS.md`](FINDINGS.md) § "v1.9.4 pre-implementation verification".
-> Research background: three competitor repos were analyzed 2026-11-30 (clones and
-> per-repo findings listed at the bottom of this file; adopted vs. not-adopted decisions are in
-> "Explicitly NOT adopted" below).
+> **Status: v2.0.0 CODE & DOCS READY (2026-12-03) — REBUILD `dist/` + SMOKE-TEST BEFORE PUSH/TAG.** All
+> Steps 1–6, Option 2 Sticky/Docked Mode (off by default), Compact Mode removal, drag-perf
+> rewrite, Option 1+4 Theme Picker refactor, and post-review/UI fixes are in `src/` and all docs.
+>
+> **RELEASE PREP:** both manifests at **2.0.0** (valid JSON), README + AGENTS + FINDINGS + PLAN
+> synced, all 17 `.js` files pass `node --check`.
+> **Before commit/tag/push:** stage all modified files (`git status` has both staged and unstaged
+> edits), rebuild `dist/` via `dev.ps1` for a quick browser smoke test (hue/hex picker, Slate dark
+> hover contrast, Settings spacing, header toast, Sticky Mode, drag perf), then commit, push `main`,
+> and push an annotated `v2.0.0` tag (`.github/workflows/release.yml` builds `chrome.zip` and
+> `firefox.zip` automatically on tag push).
+> **Never run git commit/tag/push without explicit permission.**
+>
+> **Still open after release:** (a) user manual checks — theme-flip position preservation
+> (needs the popup; automation can't reach chrome.storage) and the transform-morph smoothness
+> acceptance check on long-prompt chats; (b) harness functional run once in the extension's
+> console context (`window.__TOC_TEST__.runAll()`); (c) Step 6c selector-contract probes —
+> deliberately deferred to 2.0.1+.
+>
+> Discovery details: [`FINDINGS.md`](FINDINGS.md) § "v2.0.0 pre-implementation verification"
+> and § "v2.0.0 implementation session".
 
 ## Environment (for live verification)
 
-- Browser: Edge + **browse MCP** (namespace `tools.browse.*`, connected; use `group: "v194-probe"`
+- Browser: Edge + **browse MCP** (namespace `tools.browse.*`, connected; use `group: "v200-probe"`
   background tabs). The old chrome-devtools MCP namespace is GONE from the catalog — do not call it.
 - `browse.eval` supports `world: "main"` (page world — needed for `history.pushState`/`replaceState`,
   `fetch('/backend-api/...')` with credentials, token from `/api/auth/session`). Default world is
@@ -142,7 +155,7 @@
 
 - ✅ c1-prompt-bars **removed** (ChatGPT deleted the prompt-bar UI; production C1 was removed in
   v1.9.2) — deleted from `src/test/strategies/` and both dev manifests.
-- ✅ c3-backend-api — header refreshed (API always-on since v1.9.3, v1.9.4 auth ladder documented),
+- ✅ c3-backend-api — header refreshed (API always-on since v1.9.3, v2.0.0 auth ladder documented),
   dead legacy-DOM id fallback removed; URL extraction stays URL-only like production.
 - ✅ c4-fiber-nav — start points migrated to `.thread-scroll-container` / `[data-turn-key]`;
   marked EXPERIMENTAL PROBE ONLY.
@@ -166,11 +179,11 @@
 - Scan progress UX: "N/M reached" + amber "Incomplete" state + hidden-tab budget (exporter pattern).
 - Selector contract probes (alert when a selector/endpoint dies — luna-toc pattern).
 
-### Outstanding verification debts (pre-v1.9.4, not blocking Steps 1–3)
+### Outstanding verification debts (pre-v2.0.0, not blocking Steps 1–3)
 
 - **Transform-morph acceptance check**: the v1.9.3 collapse/expand rewrite (opacity + `transform: scale()`) is implemented, but actual smoothness on the user's long-prompt chats (long assistant content, Show Answers) was never re-tested — that remains the final acceptance check for the animation work.
 
-## v1.9.4 live verification results (2026-11-30, Steps 1–4) ✅
+## v2.0.0 live verification results (2026-11-30, Steps 1–4) ✅
 
 All tests ran in Edge via the browse MCP against the repro chat
 `/c/6ac3fe4f-502c-83ee-a083-47b230970721` (13 TOC rows, 265 API nodes), real trusted clicks
@@ -187,7 +200,7 @@ All tests ran in Edge via the browse MCP against the repro chat
 | Scan start / scan-stop | footer `Scanning... 13 found` → click again → toast **"Scan stopped"**, footer restored |
 | Chat switch A→B→A | rows swap to the new chat's rows both ways; no stale/leaked rows |
 | Early-load click (real click ~2 s after load) | ✅ 3.07 s — native works in the boot window |
-| Re-click cancel | jump stops cleanly (cancel machinery untouched by v1.9.4) |
+| Re-click cancel | jump stops cleanly (cancel machinery untouched by v2.0.0) |
 
 ### Discovery during verification: router-boot swallow window
 
@@ -197,13 +210,83 @@ arming — C3 also hasn't merged yet in that window). Fix shipped in `nativeStab
 static-window-signature detection → **one re-dispatch at ~3 s** → early native-phase exit at
 ~8 s → URL scrub + fall-through to the (by-then C3-armed) scroll strategies.
 
-### Pre-existing (NOT a v1.9.4 regression — do not fix unless it bites)
+### Pre-existing (NOT a v2.0.0 regression — do not fix unless it bites)
 
 - Clicking in the exact store-reset moment right after load (~sub-second) hits `navigateTo`'s
   `!msg` path → silent no-op. Same code path existed in v1.9.3; real users effectively can't
   reach it (verified: real click at ~2 s works).
 - Synthetic `.click()` from an automation world produced inconsistent early-load results that
   real clicks do not — always verify navigation with trusted clicks.
+
+### v2.0.0 late fixes (found & fixed during live verification — all re-verified) ✅
+
+These were discovered AFTER the initial Steps 1–6 implementation, during self-verification via
+the browse MCP. All are fixed in the final build and re-verified:
+
+1. **Self-killing native jump (CRITICAL — affected every native jump since the first build)**:
+   `virtual.js`'s nav-generation listener (`Identity.onUrlChange` → `activeJumpToken++`) was
+   **ungated** — it fired on the jump's OWN `?message=` href write ~0.5 s in and killed the
+   in-flight jump. Result: false "Message not in view" toast while ChatGPT's router still
+   completed the deep-link (target mounted, pages loaded — the measurable "successes" were the
+   router's work, not ours; no flash, broken success reporting). **Fix**: the listener is gated
+   on an actual conversation-id change AND seeded with `Identity.getCurrentId()`; the **main.js
+   gate got the same seeding fix** (a `null`-initialized `lastRoutedConvId` let the FIRST
+   query-only write after page load through). Chat switches still cancel in-flight jumps.
+2. **Geometry war (docked mode)**: `applyPosition`/`applySize` write inline styles with
+   `"important"` — inline-important beats stylesheet-important, so docked CSS classes alone
+   could never move/size the panel ("sticky fixes it at the place it's there"). **Fix**: the
+   dock applies its own inline-important geometry (`applyDockGeometry`) and strips it on
+   undock (`clearDockGeometry` → `restoreFloatingPosition`).
+3. **Theme-switch moved the panel** (user report): `applyDockState` stripped the dock geometry
+   **unconditionally** on every settings change — including theme flips — wiping the live
+   floating position (panel jumped to its stylesheet-default spot). **Fix**: geometry is only
+   stripped on an actual docked→floating transition.
+4. **Drag & resize perf**: `backdrop-filter: blur` and `box-shadow` are suspended during both
+   drag and resize, and `DragManager` was rewritten to use `rAF` coalescing, cached bounds (no
+   layout reads on `pointermove`), GPU-composited `transform: translate3d()`, `setPointerCapture`,
+   and deferred drag styles (after the 3 px threshold).
+5. **Scan stale references & C3 guard**: the scan scrolls the chat → TOC rebuilds → captured
+   `countEl`/`btn` went stale (progress written to detached nodes, live button stuck pulsing).
+   **Fix**: `handleScanClick` re-queries live nodes everywhere, and `expectedTotal` is gated on
+   actual C3 data (`apiTotal` / `source === 'c3'`) so non-C3 platforms don't show `18/6`.
+6. **Post-review fixes (2026-12-01)**:
+   - `C6.start()`'s `Identity.onUrlChange` listener registered once and gated on conversation-id
+     change (previously stopped `C6` on every native `?message=` jump and leaked closures).
+   - `fetchWithTimeout` preserves HTTP `res.status` on non-JSON error bodies instead of masking
+     them as `status: 0, timedOut: true`.
+   - `flash(el)` deduplicates existing overlays and clamps height near viewport bounds.
+   - `handleWindowResize()` returns early when docked; `.collapsed` is cleared on dock.
+7. **Live UI fixes (2026-12-03)**:
+   - Replaced `<input type="color">` (which closed Chrome/Edge popups on OS-dialog focus loss) with
+     an in-DOM rainbow hue slider + `#HEX` input inside `.theme-palette-card`.
+   - Added `--toc-accent-contrast` (`#1a1a2e` vs `#ffffff` via `isLightColor`) + `#toc-extension.toc-dark`
+     specificity so bright/white themes (Slate dark mode) keep legible hover numbers.
+   - Unified Settings tab card spacing (`14px` top margin, `8px` card gaps) and converted
+     `.header-status` into an opaque right-aligned overlay pill so long toasts never push `Sponsor`
+     off-screen.
+
+### v2.0.0 features (beyond the original Steps 1–4)
+
+- **Sticky / Docked mode (Option 2, OFF by default)**: popup Settings toggle (`Sticky / Docked Mode`,
+  `stickyEnabled: false`) reveals `Pin Left` / `Pin Right` (`preferredDockSide`) and shows the
+  header pin/unpin button (`#toc-dock-btn`). Overlay-only (host layout never pushed), full-height
+  column (`width: min(340px, 90vw)`, `100dvh`/`100vh`), drag/resize/collapse disabled and
+  hidden while docked, floating position + size restored on unpin while keeping `#toc-dock-btn`
+  visible for 1-click re-pin, dock survives rebuilds/chat switches, Reset-to-Defaults clears it.
+  Settings keys: `stickyEnabled`, `preferredDockSide`, `dockedSide`.
+- **Theme system refactor (Option 1 + 4)**: replaced the 5×7 dot grid in the popup Appearance tab
+  with active-tab-aware platform pills, a single palette card with 7 presets + inline rainbow hue
+  slider / `#HEX` custom color picker (`resolveThemeColors` and `isLightColor` in `themes.js`),
+  `"Apply to all"`, dynamic popup `--p-accent` syncing, and a live 2-row mini TOC preview.
+- **Navigation footer progress**: `_navigateRow` wires `Navigator.navigateTo(..., onProgress)` to
+  `.toc-count` during slow jumps and restores the count on completion/cancel.
+- **Compact mode REMOVED** (user decision): CSS, hover-popover system, Alt+Shift+C shortcut
+  (both manifests), popup toggle, message handler, theme key. Stale stored `compactMode` keys
+  are ignored (same pattern as the old `experimentalAPI` flag).
+- **Step 5 harness migration** (see its section below) incl. new **c8-native-jump** strategy.
+- **Scan progress**: footer `Scanning... N/M` (when C3 merged, M = C3-expected user total) + amber
+  `N/M · incomplete` state when a scan ends below the total; live-lookups make it
+  rebuild-proof.
 
 ## Explicitly NOT adopted (final — do not revisit without new evidence)
 

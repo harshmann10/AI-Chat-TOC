@@ -1,8 +1,8 @@
 # 🧪 AI Chat TOC — Findings & Handoff
 
-> **Last updated:** 2026-11-30
+> **Last updated:** 2026-12-03
 > **Environment:** Windows · Microsoft Edge (browse MCP agent tabs) · ChatGPT redesigned conversation UI
-> **Extension under test:** AI Chat TOC **1.9.3** (shipped) — v1.9.4 plan pre-verified, not yet implemented (see [`PLAN.md`](PLAN.md))
+> **Extension under test:** AI Chat TOC **2.0.0** (upgraded from v1.9.3 — see [`PLAN.md`](PLAN.md))
 
 ## Shipped history (condensed — details in git history and GitHub Releases)
 
@@ -253,13 +253,12 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
 
 # 📋 PART 6 — Next steps
 
-## v1.9.4 pre-implementation verification (2026-11-30, live via browse MCP) ✅
+## v2.0.0 pre-implementation verification (2026-11-30, live via browse MCP) ✅
 
-> Full build plan lives in [`PLAN.md`](PLAN.md) § "v1.9.4 Implementation Plan" (the current
-> implementation checklist).
+> Full build plan lives in [`PLAN.md`](PLAN.md) (the current implementation checklist).
 > This section records the discoveries behind it. All checks were READ-ONLY (no code changes).
 
-### 1. Native `?message=<uuid>` permalink routing — VERIFIED, the v1.9.4 headline mechanism
+### 1. Native `?message=<uuid>` permalink routing — VERIFIED, the v2.0.0 headline mechanism
 
 - `history.pushState/replaceState(null, '', ?message=<uuid>)` + a synthetic
   `PopStateEvent('popstate')` makes **ChatGPT's own router** materialize the target:
@@ -306,7 +305,7 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
 - Gotcha: `browse.console` capture does NOT include content-script (isolated-world) logs — verify
   extension behavior via DOM state (`#toc-extension`, `[data-turn-key]` mounts, scroll position),
   not the console.
-- Gotcha 2 (added 2026-11-30 during v1.9.4 verification): **verify navigation with REAL trusted
+- Gotcha 2 (added 2026-11-30 during v2.0.0 verification): **verify navigation with REAL trusted
   clicks** (`browse.click`), not synthetic `el.click()` from an automation world — synthetic
   clicks gave inconsistent early-load results (a real click at ~2 s after load jumped in 3 s
   while synthetic ones intermittently no-op'd during the store-reset moment).
@@ -314,13 +313,48 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
   "URL changed" observations ambiguous in several probes. Navigate to the clean URL before
   URL-transition instrumentation.
 
-### 5. v1.9.4 Steps 1–4 implemented & verified (2026-11-30)
+### 5. v2.0.0 Steps 1–4 implemented & verified (2026-11-30)
 
-Full results table in [`PLAN.md`](PLAN.md) § "v1.9.4 live verification results". Headlines:
+Full results table in [`PLAN.md`](PLAN.md) § "v2.0.0 live verification results". Headlines:
 oldest-target jump **~25 s → 2.5–3.1 s** (native `?message=` routing, all pages router-loaded),
 fast path 758–819 ms, scan start/stop + chat-switch A→B→A clean, TOC rows intact during jumps
 (conversation-id gating works). New discovery: the **router-boot swallow window** (~2 s after a
 SPA load) — fixed with a one-shot re-dispatch at ~3 s + early native-phase exit at ~8 s.
+
+### 6. v2.0.0 implementation session (2026-11-30) — durable lessons
+
+Shipped in this session: Step 5 harness migration (c1 removed, c8 added), Step 6a/6b, docked
+mode, compact-mode removal, and **five late bugs found only by self-verification** (full list in
+[`PLAN.md`](PLAN.md) § "v2.0.0 late fixes"). The durable lessons:
+
+- **FOUR `onUrlChange` listeners exist** (`main.js` re-init, `store.js` reset, `virtual.js` nav-generation, and `virtual.js` `C6.start()` observer reset). ALL must be gated on an actual conversation-id change AND seeded with `Identity.getCurrentId()` — an ungated or `null`-seeded listener kills in-flight native jumps or disconnects `C6`'s observer on the jump's own `?message=` href write! Also register `C6`'s listener once (not per `start()`) to avoid leaking callbacks across chat switches.
+- **Drag & dock traps caught in post-implementation review**:
+  - `DragManager.drag()` previously mutated `left`/`top` and read `offsetWidth`/`offsetHeight` synchronously on every raw `pointermove` without `rAF` or `setPointerCapture`, causing layout thrashing on fast drags even after suspending `backdrop-filter`. Fixed with `rAF` + `translate3d()` + cached bounds + `setPointerCapture`.
+  - `handleWindowResize()` previously ran `constrainToViewport()` even while docked, overwriting dock geometry and corrupting the saved floating position on any window resize.
+  - Pinning while `.collapsed` kept `.collapsed` active (`display: none !important` on all contents inside a `340px × 100vh` shell) — fixed by clearing `.collapsed` on dock and hiding `#toc-toggle-btn` / drag / resize handles via CSS.
+- **Popup & contrast traps (caught in live testing, 2026-12-03)**:
+  - `<input type="color">` inside a Chrome/Edge extension popup opens a native OS dialog that steals focus and **immediately closes the popup** before values save — replaced with an in-DOM rainbow hue slider + `#HEX` input.
+  - `#toc-extension .toc-question-row:hover a::before` (ID specificity) overrode `.toc-dark .toc-question-row:hover a::before` (`color: #1a1a2e`), leaving bright/white accents (Slate dark mode) blank white on hover — fixed with luminance-derived `--toc-accent-contrast` + `#toc-extension.toc-dark` specificity.
+  - In-flow header save toasts (`"Reset to defaults"`) pushed `.header-sponsor-btn` off-screen in the `340px` popup — fixed by anchoring `.header-status` as an opaque right-aligned overlay pill.
+- **Inline-important beats stylesheet-important**: `PositionManager.applyPosition/applySize`
+  write inline styles with `"important"`; any CSS-state geometry (docked mode) must ALSO write
+  inline-important or it silently loses. Conversely, never strip those inline styles on
+  unrelated events (theme changes) — only on a real state transition.
+- **Element references go stale across TOC rebuilds**: the scan's chat-scrolling triggers
+  rebuilds; anything captured before a rebuild (footer, buttons) must be re-queried
+  (`document.querySelector`) at use time.
+- **Verification methodology** (browse MCP, this session):
+  - Use **real trusted clicks** (`browse.click`), not synthetic `el.click()` — synthetic clicks
+    gave inconsistent early-load behavior that real clicks do not.
+  - Use a **visible tab** (`tabs new` with `keepVisible: true`) when observing navigation:
+    background tabs throttle `setInterval` to ~1 s and **pause rAF entirely** (an rAF-driven
+    overlay would hang, un-positioned, in a hidden tab).
+  - Success criteria must include the extension's OWN reporting (toast text, overlay presence),
+    not just DOM end-state — the router can mount the target while our Navigator fails, and
+    DOM-only checks then report false successes (this masked the self-killing jump for hours).
+  - `#hash` residue persists across `location.reload()` — navigate to the clean URL before
+    URL-transition instrumentation.
+
 
 ## Navigation root cause — DISTANT TARGETS (2026-11-09, live via chrome-devtools MCP) 🔴→📐
 

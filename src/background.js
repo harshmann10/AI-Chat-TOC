@@ -5,7 +5,7 @@
 
 // Listen for commands from manifest.json
 chrome.commands.onCommand.addListener((command) => {
-    if (command === "toggle-toc" || command === "toggle-compact-mode") {
+    if (command === "toggle-toc") {
         // Find the active tab and send a toggle message
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             if (tabs[0]) {

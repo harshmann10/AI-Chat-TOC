@@ -113,6 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ── Saved Toast Indicator ────────────────────────────────────
     const savedToast = document.getElementById('saved-toast');
+    const headerRight = document.querySelector('.header-right');
     let savedToastTimer = null;
 
     function showSavedToast(text = 'Saved') {
@@ -120,30 +121,83 @@ document.addEventListener('DOMContentLoaded', async () => {
         const span = savedToast.querySelector('span');
         if (span) span.textContent = text;
         savedToast.classList.add('visible');
+        if (headerRight) headerRight.classList.add('toast-active');
         if (savedToastTimer) clearTimeout(savedToastTimer);
         savedToastTimer = setTimeout(() => {
             savedToast.classList.remove('visible');
+            if (headerRight) headerRight.classList.remove('toast-active');
         }, 1200);
     }
 
-    function saveKey(key, value) {
+    function saveKeys(updates) {
         showSavedToast('Saved');
         try {
             const adapter = safeAdapter();
             if (adapter) {
-                adapter.set({ [key]: value });
+                adapter.set(updates);
                 return;
             }
         } catch (e) { /* fall through */ }
         try {
             if (storageAPI) {
-                const r = storageAPI.set({ [key]: value });
+                const r = storageAPI.set(updates);
                 if (r && typeof r.catch === 'function') r.catch(() => { });
             }
         } catch (e) { /* ignore */ }
     }
 
+    function saveKey(key, value) {
+        saveKeys({ [key]: value });
+    }
+
     await loadSettings();
+
+    // ── Sticky / Docked Mode (v2.0.0) ────────────────────────────
+    // Master toggle (stickyEnabled, OFF by default) reveals Left/Right side
+    // selector in popup AND shows #toc-dock-btn in the TOC header. Toggling ON
+    // immediately pins to preferredDockSide; unpinning from the page header
+    // clears dockedSide while keeping stickyEnabled true for 1-click re-pin.
+    const stickyToggle = document.getElementById('toggle-sticky-enabled');
+    const dockSideRow = document.getElementById('dock-side-row');
+    const dockBtns = document.querySelectorAll('.dock-option');
+
+    function refreshDockUI() {
+        const enabled = !!settings.stickyEnabled;
+        const activeSide = settings.preferredDockSide === 'left' ? 'left' : 'right';
+        if (stickyToggle) stickyToggle.checked = enabled;
+        if (dockSideRow) dockSideRow.classList.toggle('visible', enabled);
+        dockBtns.forEach(btn =>
+            btn.classList.toggle('active', btn.dataset.dock === activeSide)
+        );
+    }
+
+    if (stickyToggle) {
+        stickyToggle.addEventListener('change', () => {
+            const enabled = stickyToggle.checked;
+            settings.stickyEnabled = enabled;
+            if (enabled) {
+                const side = settings.preferredDockSide === 'left' ? 'left' : 'right';
+                settings.preferredDockSide = side;
+                settings.dockedSide = side;
+                saveKeys({ stickyEnabled: true, preferredDockSide: side, dockedSide: side });
+            } else {
+                settings.dockedSide = '';
+                saveKeys({ stickyEnabled: false, dockedSide: '' });
+            }
+            refreshDockUI();
+        });
+    }
+
+    dockBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const side = btn.dataset.dock === 'left' ? 'left' : 'right';
+            settings.stickyEnabled = true;
+            settings.preferredDockSide = side;
+            settings.dockedSide = side;
+            saveKeys({ stickyEnabled: true, preferredDockSide: side, dockedSide: side });
+            refreshDockUI();
+        });
+    });
 
     // ── Mode toggle ──────────────────────────────────────────────
     const modeBtns = document.querySelectorAll('.mode-option');
@@ -177,6 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             settings.themeMode = btn.dataset.mode;
             saveKey('themeMode', settings.themeMode);
             refreshModeUI();
+            renderThemePicker();
         });
     });
 
@@ -196,25 +251,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // ── Compact Mode toggle ──────────────────────────────────────
-    const compactModeToggle = document.getElementById('toggle-compact-mode');
-
-    function refreshCompactModeUI() {
-        if (compactModeToggle) {
-            compactModeToggle.checked = !!settings.compactMode;
-        }
-    }
-
-    if (compactModeToggle) {
-        compactModeToggle.addEventListener('change', () => {
-            settings.compactMode = compactModeToggle.checked;
-            saveKey('compactMode', settings.compactMode);
-        });
-    }
-
     // ── Cache toggle (v1.9.0) ───────────────────────────────────
     // (The v1.9.0 "Conversation API" toggle was removed in v1.9.3 — the API
-    // became load-bearing for navigation and is now always on.)
+    // became load-bearing for navigation and is now always on. The v1.9.0
+    // "Compact Navigation Mode" toggle was removed in v2.0.0 — feature
+    // retired; stale `compactMode` storage keys are ignored.)
     const cacheEnabledToggle = document.getElementById('toggle-cache-enabled');
 
     function refreshCacheEnabledUI() {
@@ -318,67 +359,284 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // ── Platform theme cards ─────────────────────────────────────
-    const platformList = document.getElementById('platform-list');
+    // ── Platform pills, palette & custom hex picker (v2.0.0) ────
+    const platformPillsEl = document.getElementById('platform-pills');
+    const paletteSwatchesEl = document.getElementById('palette-swatches');
+    const activeThemeNameEl = document.getElementById('active-theme-name');
+    const activeThemeHexEl = document.getElementById('active-theme-hex');
+    const miniPreviewEl = document.getElementById('theme-mini-preview');
+    const applyAllBtn = document.getElementById('apply-theme-all');
+    const customColorRow = document.getElementById('custom-color-row');
+    const customHueSlider = document.getElementById('custom-hue-slider');
+    const customHexInput = document.getElementById('custom-hex-input');
+
     const PLATFORMS = [
-        { key: 'chatgpt', name: 'ChatGPT' },
-        { key: 'gemini', name: 'Gemini' },
-        { key: 'perplexity', name: 'Perplexity' },
-        { key: 'claude', name: 'Claude' },
-        { key: 'grok', name: 'Grok' }
+        { key: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com' },
+        { key: 'claude', name: 'Claude', host: 'claude.ai' },
+        { key: 'gemini', name: 'Gemini', host: 'gemini.google.com' },
+        { key: 'perplexity', name: 'Perplexity', host: 'perplexity.ai' },
+        { key: 'grok', name: 'Grok', host: 'grok.com' }
     ];
 
-    function renderPlatforms() {
-        platformList.textContent = '';
+    let selectedPlatform = 'chatgpt';
+    let customSaveTimer = null;
+    let customPickerOpen = false;
 
+    async function detectActivePlatform() {
+        try {
+            const api = (typeof browser !== 'undefined' && browser.tabs) ? browser
+                : (typeof chrome !== 'undefined' && chrome.tabs) ? chrome : null;
+            if (!api || !api.tabs || !api.tabs.query) return 'chatgpt';
+            let tabs = null;
+            try {
+                const res = api.tabs.query({ active: true, currentWindow: true });
+                tabs = (res && typeof res.then === 'function')
+                    ? await res
+                    : await new Promise(r => api.tabs.query({ active: true, currentWindow: true }, r));
+            } catch (e) { tabs = null; }
+            const url = tabs && tabs[0] && tabs[0].url;
+            if (url) {
+                const match = PLATFORMS.find(p => url.includes(p.host));
+                if (match) return match.key;
+            }
+        } catch (e) { /* default to chatgpt */ }
+        return 'chatgpt';
+    }
+
+    function getEffectiveDark() {
+        if (settings.themeMode === 'dark') return true;
+        if (settings.themeMode === 'light') return false;
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function getPlatformThemeId(platformKey) {
+        return (settings.themes && settings.themes[platformKey]) || DEFAULT_THEMES[platformKey] || 'emerald';
+    }
+
+    function syncDynamicAccent() {
+        const isDark = getEffectiveDark();
+        const themeId = getPlatformThemeId(selectedPlatform);
+        const colors = resolveThemeColors(themeId, isDark);
+        const normCustom = normalizeThemeHex(themeId);
+        const label = (THEMES[themeId] && THEMES[themeId].name) || (normCustom ? 'Custom' : 'Emerald');
+
+        document.body.style.setProperty('--p-accent', colors.accent);
+        document.body.style.setProperty('--p-accent-bg', colors.accentLight);
+
+        if (activeThemeNameEl) activeThemeNameEl.textContent = label;
+        if (activeThemeHexEl) activeThemeHexEl.textContent = colors.accent.toUpperCase();
+        if (miniPreviewEl) {
+            miniPreviewEl.style.setProperty('--preview-accent', colors.accent);
+            miniPreviewEl.style.setProperty('--preview-accent-light', colors.accentLight);
+            const numEl = miniPreviewEl.querySelector('.preview-num');
+            if (numEl) {
+                numEl.style.color = isLightColor(colors.accent) ? '#0f172a' : '#ffffff';
+            }
+        }
+    }
+
+    function renderPlatformPills() {
+        if (!platformPillsEl) return;
+        const isDark = getEffectiveDark();
+        platformPillsEl.textContent = '';
         PLATFORMS.forEach(p => {
-            const current = (settings.themes && settings.themes[p.key])
-                || DEFAULT_THEMES[p.key];
+            const themeId = getPlatformThemeId(p.key);
+            const colors = resolveThemeColors(themeId, isDark);
 
-            const card = document.createElement('div');
-            card.className = 'platform-card';
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'platform-pill' + (selectedPlatform === p.key ? ' active' : '');
 
-            const name = document.createElement('span');
-            name.className = 'platform-name';
-            name.textContent = p.name;
+            const dot = document.createElement('span');
+            dot.className = 'platform-pill-dot';
+            dot.style.backgroundColor = colors.accent;
 
-            const row = document.createElement('div');
-            row.className = 'swatches';
+            const text = document.createElement('span');
+            text.textContent = p.name;
 
-            Object.entries(THEMES).forEach(([id, theme]) => {
-                const dot = document.createElement('div');
-                dot.className = 'swatch' + (current === id ? ' active' : '');
-                dot.style.backgroundColor = theme.light.accent;
-                dot.title = theme.name;
-                dot.addEventListener('click', () => {
-                    settings.themes[p.key] = id;
-                    saveKey('themes', settings.themes);
-                    renderPlatforms();          // re-render to move the checkmark
-                });
-                row.appendChild(dot);
+            pill.appendChild(dot);
+            pill.appendChild(text);
+            pill.addEventListener('click', () => {
+                selectedPlatform = p.key;
+                customPickerOpen = false;
+                renderThemePicker();
             });
+            platformPillsEl.appendChild(pill);
+        });
+    }
 
-            card.appendChild(name);
-            card.appendChild(row);
-            platformList.appendChild(card);
+    function renderPaletteSwatches() {
+        if (!paletteSwatchesEl) return;
+        const isDark = getEffectiveDark();
+        const current = getPlatformThemeId(selectedPlatform);
+        const customHex = normalizeThemeHex(current);
+        paletteSwatchesEl.textContent = '';
+
+        Object.entries(THEMES).forEach(([id, theme]) => {
+            const c = resolveThemeColors(id, isDark).accent;
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'swatch'
+                + (current === id ? ' active' : '')
+                + (isLightColor(c) ? ' light-swatch' : '');
+            dot.style.backgroundColor = c;
+            dot.title = theme.name;
+            dot.addEventListener('click', () => {
+                customPickerOpen = false;
+                settings.themes[selectedPlatform] = id;
+                saveKey('themes', settings.themes);
+                renderThemePicker();
+            });
+            paletteSwatchesEl.appendChild(dot);
+        });
+
+        // Custom hex color swatch (opens inline hue + hex controls — never OS dialog)
+        const resolvedCurrent = resolveThemeColors(current, isDark).accent;
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'swatch swatch-custom'
+            + (customHex ? ' has-custom active' : '')
+            + (customHex && isLightColor(resolvedCurrent) ? ' light-swatch' : '');
+        customBtn.title = customHex ? `Custom (${customHex.toUpperCase()})` : 'Custom color';
+        if (customHex) {
+            customBtn.style.setProperty('--custom-swatch-color', resolvedCurrent);
+        }
+
+        const iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        iconSvg.setAttribute('class', 'swatch-custom-icon');
+        iconSvg.setAttribute('viewBox', '0 0 24 24');
+        iconSvg.setAttribute('fill', 'none');
+        iconSvg.setAttribute('stroke', 'currentColor');
+        iconSvg.setAttribute('stroke-width', '2.8');
+        iconSvg.setAttribute('stroke-linecap', 'round');
+        const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        p1.setAttribute('x1', '12'); p1.setAttribute('y1', '5'); p1.setAttribute('x2', '12'); p1.setAttribute('y2', '19');
+        const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        p2.setAttribute('x1', '5'); p2.setAttribute('y1', '12'); p2.setAttribute('x2', '19'); p2.setAttribute('y2', '12');
+        iconSvg.appendChild(p1);
+        iconSvg.appendChild(p2);
+
+        customBtn.appendChild(iconSvg);
+        customBtn.addEventListener('click', () => {
+            customPickerOpen = !customPickerOpen;
+            if (customColorRow) customColorRow.classList.toggle('visible', customPickerOpen);
+            if (customPickerOpen) syncCustomRowInputs(customHex || resolvedCurrent);
+        });
+        paletteSwatchesEl.appendChild(customBtn);
+
+        if (customColorRow) {
+            customColorRow.classList.toggle('visible', customPickerOpen);
+            if (customPickerOpen) syncCustomRowInputs(customHex || resolvedCurrent);
+        }
+    }
+
+    function syncCustomRowInputs(hex) {
+        const norm = normalizeThemeHex(hex);
+        if (!norm) return;
+        if (customHexInput && document.activeElement !== customHexInput) {
+            customHexInput.value = norm.toUpperCase();
+        }
+        if (customHueSlider && document.activeElement !== customHueSlider) {
+            const { r, g, b } = hexToRgb(norm);
+            const { h } = rgbToHsl(r, g, b);
+            customHueSlider.value = String(Math.round(h * 360));
+        }
+    }
+
+    function applyCustomHex(hex, immediate) {
+        const norm = normalizeThemeHex(hex);
+        if (!norm) return;
+        const isDark = getEffectiveDark();
+        settings.themes[selectedPlatform] = norm;
+        syncDynamicAccent();
+        const resolved = resolveThemeColors(norm, isDark).accent;
+        const activeDot = platformPillsEl && platformPillsEl.querySelector('.platform-pill.active .platform-pill-dot');
+        if (activeDot) activeDot.style.backgroundColor = resolved;
+        const customSwatch = paletteSwatchesEl && paletteSwatchesEl.querySelector('.swatch-custom');
+        if (customSwatch) {
+            customSwatch.classList.add('has-custom', 'active');
+            customSwatch.classList.toggle('light-swatch', isLightColor(resolved));
+            customSwatch.style.setProperty('--custom-swatch-color', resolved);
+            paletteSwatchesEl.querySelectorAll('.swatch:not(.swatch-custom)').forEach(s => s.classList.remove('active'));
+        }
+        if (customSaveTimer) clearTimeout(customSaveTimer);
+        if (immediate) {
+            saveKey('themes', settings.themes);
+        } else {
+            customSaveTimer = setTimeout(() => {
+                saveKey('themes', settings.themes);
+            }, 120);
+        }
+    }
+
+    if (customHueSlider) {
+        const onHue = (immediate) => {
+            const deg = parseFloat(customHueSlider.value) || 0;
+            const rgb = hslToRgb(deg / 360, 0.76, 0.48);
+            const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+            if (customHexInput) customHexInput.value = hex.toUpperCase();
+            applyCustomHex(hex, immediate);
+        };
+        customHueSlider.addEventListener('input', () => onHue(false));
+        customHueSlider.addEventListener('change', () => onHue(true));
+    }
+
+    if (customHexInput) {
+        customHexInput.addEventListener('input', () => {
+            const raw = customHexInput.value.trim();
+            const withHash = raw.startsWith('#') ? raw : `#${raw}`;
+            const norm = normalizeThemeHex(withHash);
+            if (norm) {
+                const { r, g, b } = hexToRgb(norm);
+                if (customHueSlider) customHueSlider.value = String(Math.round(rgbToHsl(r, g, b).h * 360));
+                applyCustomHex(norm, false);
+            }
+        });
+        customHexInput.addEventListener('change', () => {
+            const raw = customHexInput.value.trim();
+            const withHash = raw.startsWith('#') ? raw : `#${raw}`;
+            const norm = normalizeThemeHex(withHash);
+            if (norm) {
+                customHexInput.value = norm.toUpperCase();
+                applyCustomHex(norm, true);
+            }
+        });
+    }
+
+    function renderThemePicker() {
+        renderPlatformPills();
+        renderPaletteSwatches();
+        syncDynamicAccent();
+    }
+
+    if (applyAllBtn) {
+        applyAllBtn.addEventListener('click', () => {
+            const activeThemeId = getPlatformThemeId(selectedPlatform);
+            PLATFORMS.forEach(p => {
+                settings.themes[p.key] = activeThemeId;
+            });
+            saveKey('themes', settings.themes);
+            showSavedToast('Applied');
+            renderThemePicker();
         });
     }
 
     // ── Reset ────────────────────────────────────────────────────
     document.getElementById('reset-defaults').addEventListener('click', () => {
+        customPickerOpen = false;
         settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
         try {
             const adapter = safeAdapter();
             if (adapter) adapter.set(DEFAULT_SETTINGS);
             else if (storageAPI) storageAPI.set(DEFAULT_SETTINGS);
         } catch (e) { /* ignore */ }
-        showSavedToast('Reset to defaults');
+        showSavedToast('Defaults reset');
         refreshModeUI();
         refreshShowAnswersUI();
-        refreshCompactModeUI();
+        refreshDockUI();
         refreshCacheEnabledUI();
         refreshCacheStats();
-        renderPlatforms();
+        renderThemePicker();
 
         // Broadcast layout reset command to all content tabs
         const api = (typeof chrome !== 'undefined') ? chrome : (typeof browser !== 'undefined') ? browser : null;
@@ -392,10 +650,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // ── Init ─────────────────────────────────────────────────────
+    selectedPlatform = await detectActivePlatform();
     refreshModeUI();
     refreshShowAnswersUI();
-    refreshCompactModeUI();
+    refreshDockUI();
     refreshCacheEnabledUI();
-    renderPlatforms();
+    renderThemePicker();
     refreshCacheStats();
 });

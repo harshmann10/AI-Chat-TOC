@@ -838,7 +838,11 @@ const SITES = {
                 // rebuilding the TOC on other query-param changes. A null id
                 // (home / non-chat URL) always passes, so a
                 // chat → home → same chat round-trip still re-initializes.
+                // lastRoutedConvId is seeded with the CURRENT id so the FIRST
+                // query-only write after page load is gated too (starting at
+                // null would let it tear the panel down mid-jump).
                 let lastRoutedConvId = null;
+                try { lastRoutedConvId = window.TOC.ConversationIdentity.getCurrentId() || null; } catch (e) { /* ignore */ }
                 window.TOC.ConversationIdentity.onUrlChange((newId, newUrl) => {
                     if (newId && newId === lastRoutedConvId) return;
                     lastRoutedConvId = newId;

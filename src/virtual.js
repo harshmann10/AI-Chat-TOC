@@ -138,6 +138,8 @@ window.TOC.Virtual = (function () {
         let lastUuidSet = new Set();
         let lastTextMap = new Map();
         let activeSession = null;
+        let urlListenerRegistered = false;
+        let lastC6ConvId = null;
 
         function captureTextMap(store) {
             const m = new Map();
@@ -628,14 +630,19 @@ window.TOC.Virtual = (function () {
                 }, 2000);
             }
 
-            // Also listen for URL changes to reset
-            // Note: registered per start() (legacy behavior). Router-level destroy()
-            // handles generation invalidation + pending-save cancel; this only stops DOM work.
-            Identity.onUrlChange(() => {
-                console.log('[TOC C6] URL changed, resetting observer');
-                stop();
-                // Re-init will be handled by main.js router
-            });
+            // Listen for actual conversation changes once (never per start(), and
+            // never on query-only writes like `?message=` during native jumps).
+            try { lastC6ConvId = (Identity && typeof Identity.getCurrentId === 'function' ? Identity.getCurrentId() : null) || null; } catch (e) { lastC6ConvId = null; }
+            if (!urlListenerRegistered && Identity && typeof Identity.onUrlChange === 'function') {
+                urlListenerRegistered = true;
+                Identity.onUrlChange((newId) => {
+                    if (newId && newId === lastC6ConvId) return;
+                    lastC6ConvId = newId || null;
+                    console.log('[TOC C6] URL changed, resetting observer');
+                    stop();
+                    // Re-init will be handled by main.js router
+                });
+            }
         };
 
         const stop = () => {
@@ -1461,9 +1468,50 @@ window.TOC.Virtual = (function () {
         };
 
         const flash = (el) => {
+            // v2.0.0: the landing highlight is a fixed-position OVERLAY on our
+            // own <div> instead of a class on the host's turn element. The old
+            // class approach mutated host DOM and died silently whenever React
+            // re-rendered the turn mid-flash (virtualizers re-render constantly
+            // after a jump lands). The overlay follows the target with rAF and
+            // self-removes; the host DOM is never touched.
             try {
-                el.classList.add('toc-nav-target');
-                setTimeout(() => { try { el.classList.remove('toc-nav-target'); } catch (e) { /* ignore */ } }, 1600);
+                const DURATION_MS = 1600;
+                const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                let accent = '#10a37f';
+                try {
+                    const panel = document.getElementById('toc-extension');
+                    if (panel) {
+                        accent = getComputedStyle(panel).getPropertyValue('--toc-accent').trim() || accent;
+                    }
+                } catch (e) { /* default accent */ }
+                document.querySelectorAll('.toc-nav-flash-overlay').forEach(o => o.remove());
+                const overlay = document.createElement('div');
+                overlay.className = 'toc-nav-flash-overlay';
+                overlay.style.setProperty('--toc-nav-flash-color', accent, 'important');
+                document.body.appendChild(overlay);
+                const start = performance.now();
+                const tick = () => {
+                    try {
+                        if (!el.isConnected) { overlay.remove(); return; }
+                        const r = el.getBoundingClientRect();
+                        // Clamp tall turns (~45k px) near viewport bounds so the
+                        // browser doesn't allocate a huge offscreen layer.
+                        const vh = window.innerHeight || 900;
+                        const top = Math.max(-16, r.top - 4);
+                        const bottom = Math.min(vh + 16, r.bottom + 4);
+                        overlay.style.left = `${r.left - 4}px`;
+                        overlay.style.top = `${top}px`;
+                        overlay.style.width = `${r.width + 8}px`;
+                        overlay.style.height = `${Math.max(0, bottom - top)}px`;
+                        const t = (performance.now() - start) / DURATION_MS;
+                        overlay.style.opacity = String(reduceMotion ? 1 : Math.max(0, 1 - t));
+                        if (performance.now() - start >= DURATION_MS) { overlay.remove(); return; }
+                        requestAnimationFrame(tick);
+                    } catch (e) {
+                        try { overlay.remove(); } catch (e2) { /* ignore */ }
+                    }
+                };
+                requestAnimationFrame(tick);
             } catch (e) { /* ignore */ }
         };
 
@@ -2218,20 +2266,32 @@ window.TOC.Virtual = (function () {
                 if (timer) clearTimeout(timer);
                 // Race body consumption against a second window of the same budget.
                 let bodyTimer = null;
+                let bodyTimedOut = false;
                 try {
                     const json = await Promise.race([
                         res.json(),
                         new Promise((_, reject) => {
-                            bodyTimer = setTimeout(() => reject(new Error('body deadline')), budget);
+                            bodyTimer = setTimeout(() => {
+                                bodyTimedOut = true;
+                                reject(new Error('body deadline'));
+                            }, budget);
                         }),
                     ]);
                     return { ok: res.ok, status: res.status, timedOut: false, json: async () => json };
                 } catch (e) {
-                    // Body stalled or unreadable: drop it, report as a timeout
-                    // (never let a hung body escape the budget).
+                    // Distinguish stalled body timeouts from non-JSON error responses
+                    // so HTTP status (e.g. 403/502) stays accurate for callers/logs.
                     try { if (res.body && typeof res.body.cancel === 'function') res.body.cancel(); } catch (e2) { /* ignore */ }
-                    console.warn(`[TOC C3] Body read failed/timed out for ${url}`);
-                    return timeoutResult(e);
+                    if (bodyTimedOut) {
+                        console.warn(`[TOC C3] Body read timed out for ${url}`);
+                        return timeoutResult(e);
+                    }
+                    return {
+                        ok: false,
+                        status: res.status,
+                        timedOut: false,
+                        json: async () => { throw e; },
+                    };
                 } finally {
                     if (bodyTimer) clearTimeout(bodyTimer);
                 }
@@ -2768,8 +2828,21 @@ window.TOC.Virtual = (function () {
     // Invalidate stale async work on SPA navigation: bump generation, cancel
     // pending saves, abort in-flight C7. Store reset itself is handled by
     // StoreManager; C6 observer stop is handled by its own listener + destroy().
+    //
+    // v2.0.0 CRITICAL FIX: this listener MUST be gated on an actual
+    // conversation-id change. It previously fired on EVERY href change —
+    // including the query-only `?message=` write our own native permalink
+    // jump makes — and `activeJumpToken++` then killed the in-flight jump
+    // ~0.5 s after dispatch (the "Message not in view" toast while ChatGPT's
+    // router still completed the deep-link). Same gate as main.js: a null id
+    // (home / non-chat URL) always passes, and the initial id is read NOW so
+    // the first query-only write after page load is also gated.
     try {
-        Identity.onUrlChange(() => {
+        let lastNavGenId = null;
+        try { lastNavGenId = Identity.getCurrentId() || null; } catch (e) { /* ignore */ }
+        Identity.onUrlChange((newId) => {
+            if (newId && newId === lastNavGenId) return;
+            lastNavGenId = newId;
             currentNavGen++;
             // Cancel any in-flight navigation: a 12 s jump must never keep scrolling
             // (or flash a highlight) in the PREVIOUS conversation's thread.

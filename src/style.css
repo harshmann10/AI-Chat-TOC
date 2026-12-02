@@ -126,6 +126,56 @@
 }
 
 /* =================================================================== */
+/* Docked ("Sticky") Mode (v2.0.0)                                     */
+/* Full-height column pinned to a viewport edge. OVERLAY-ONLY: the     */
+/* host page's layout is never pushed. Drag & resize are disabled      */
+/* while docked (see DragManager/ResizeManager guards); geometry here  */
+/* is authoritative and !important-beats the saved inline styles.      */
+/* =================================================================== */
+
+#toc-extension.toc-docked-right,
+#toc-extension.toc-docked-left {
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    width: min(340px, 90vw) !important;
+    border-radius: 0;
+    border-top: none;
+    border-bottom: none;
+}
+
+#toc-extension.toc-docked-right .toc-header,
+#toc-extension.toc-docked-left .toc-header {
+    cursor: default !important;
+}
+
+#toc-extension.toc-docked-right .toc-drag-handle,
+#toc-extension.toc-docked-left .toc-drag-handle,
+#toc-extension.toc-docked-right #toc-toggle-btn,
+#toc-extension.toc-docked-left #toc-toggle-btn,
+#toc-extension.toc-docked-right .toc-resize-handle,
+#toc-extension.toc-docked-left .toc-resize-handle {
+    display: none !important;
+}
+
+#toc-extension.toc-docked-right {
+    right: 0 !important;
+    left: auto !important;
+    border-right: none;
+    transform-origin: right center;
+}
+
+#toc-extension.toc-docked-left {
+    left: 0 !important;
+    right: auto !important;
+    border-left: none;
+    transform-origin: left center;
+}
+
+/* =================================================================== */
 /* Collapse / Expand GPU Transform Animations (60-120fps, Zero Reflow) */
 /* =================================================================== */
 
@@ -464,28 +514,20 @@
     scrollbar-color: var(--toc-border-secondary) transparent;
 }
 
-#toc-extension ul::-webkit-scrollbar,
-#toc-compact-popover::-webkit-scrollbar,
-.toc-popover-answer-body::-webkit-scrollbar {
+#toc-extension ul::-webkit-scrollbar {
     width: 6px;
 }
 
-#toc-extension ul::-webkit-scrollbar-track,
-#toc-compact-popover::-webkit-scrollbar-track,
-.toc-popover-answer-body::-webkit-scrollbar-track {
+#toc-extension ul::-webkit-scrollbar-track {
     background: transparent;
 }
 
-#toc-extension ul::-webkit-scrollbar-thumb,
-#toc-compact-popover::-webkit-scrollbar-thumb,
-.toc-popover-answer-body::-webkit-scrollbar-thumb {
+#toc-extension ul::-webkit-scrollbar-thumb {
     background: var(--toc-border-secondary);
     border-radius: var(--toc-radius-full);
 }
 
-#toc-extension ul::-webkit-scrollbar-thumb:hover,
-#toc-compact-popover::-webkit-scrollbar-thumb:hover,
-.toc-popover-answer-body::-webkit-scrollbar-thumb:hover {
+#toc-extension ul::-webkit-scrollbar-thumb:hover {
     background: var(--toc-text-muted);
 }
 
@@ -588,7 +630,7 @@
 
 #toc-extension .toc-question-row:hover a::before {
     background: var(--toc-accent);
-    color: white;
+    color: var(--toc-accent-contrast, white);
 }
 
 /* Copy Button */
@@ -708,7 +750,7 @@
 }
 
 .toc-answer-row:hover .toc-answer-badge::before {
-    background-color: white;
+    background-color: var(--toc-accent-contrast, white);
 }
 
 .toc-answer-text {
@@ -804,6 +846,7 @@
 #toc-extension.collapsed .toc-footer,
 #toc-extension.collapsed #toc-export-btn,
 #toc-extension.collapsed #toc-scan-btn,
+#toc-extension.collapsed #toc-dock-btn,
 #toc-extension.collapsed .toc-resize-handle {
     display: none !important;
 }
@@ -868,12 +911,12 @@
     --toc-shadow-xl: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
-.toc-dark .toc-question-row:hover a::before {
-    color: #1a1a2e;
+#toc-extension.toc-dark .toc-question-row:hover a::before {
+    color: var(--toc-accent-contrast, #1a1a2e);
 }
 
-.toc-dark .toc-answer-row:hover .toc-answer-badge::before {
-    background-color: #1a1a2e;
+#toc-extension.toc-dark .toc-answer-row:hover .toc-answer-badge::before {
+    background-color: var(--toc-accent-contrast, #1a1a2e);
 }
 
 @media (max-width: 768px) {
@@ -893,35 +936,28 @@
 }
 
 /* =================================================================== */
-/* Navigation target flash (v1.9.2)                                    */
-/* Applied to the CHAT turn a TOC item navigated to — it lives OUTSIDE  */
-/* #toc-extension, so it must never depend on panel-scoped rules.       */
+/* Navigation landing highlight (v2.0.0 — fixed overlay)               */
+/* A body-level overlay follows the landed turn for the flash duration */
+/* (rAF-driven). It lives OUTSIDE #toc-extension and OUTSIDE the host  */
+/* app's DOM: React re-renders of the chat can never kill the flash.    */
+/* The old .toc-nav-target class (v1.9.2) mutated host DOM and died on  */
+/* virtualizer re-renders mid-flash.                                    */
 /* =================================================================== */
 
-.toc-nav-target {
-    animation: tocNavTargetFlash 1.5s cubic-bezier(0.4, 0, 0.2, 1) 1;
+.toc-nav-flash-overlay {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    border: 2px solid var(--toc-nav-flash-color, var(--toc-accent, #10a37f));
     border-radius: 12px;
-}
-
-@keyframes tocNavTargetFlash {
-
-    0%,
-    35% {
-        outline: 2px solid var(--toc-accent, #10a37f);
-        outline-offset: 4px;
-    }
-
-    100% {
-        outline: 2px solid transparent;
-        outline-offset: 4px;
-    }
+    opacity: 1;
+    contain: layout style;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .toc-nav-target {
-        animation: none;
-        outline: 2px solid var(--toc-accent, #10a37f);
-        outline-offset: 4px;
+    .toc-nav-flash-overlay {
+        /* No fade — a steady outline for the full flash duration. */
+        opacity: 1 !important;
     }
 }
 
@@ -1048,6 +1084,48 @@
     display: none !important;
 }
 
+/* Dock (pin) button (v2.0.0) — hidden unless Sticky Mode is enabled in Settings */
+#toc-extension:not(.toc-sticky-enabled) #toc-dock-btn {
+    display: none !important;
+}
+
+#toc-dock-btn {
+    width: var(--toc-button-size);
+    height: var(--toc-button-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--toc-border-secondary);
+    border-radius: var(--toc-radius-sm);
+    cursor: pointer;
+    padding: 0;
+    transition: all var(--toc-transition-fast);
+}
+
+#toc-dock-btn::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background-color: var(--toc-text-secondary);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5'/%3E%3Cpath d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5'/%3E%3Cpath d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/%3E%3C/svg%3E") center/contain no-repeat;
+    transition: background-color var(--toc-transition-fast);
+}
+
+#toc-dock-btn:hover {
+    background: var(--toc-bg-hover);
+    border-color: var(--toc-accent);
+}
+
+#toc-dock-btn:hover::before {
+    background-color: var(--toc-accent);
+}
+
+#toc-dock-btn.docked::before {
+    background-color: var(--toc-accent);
+}
+
 #toc-extension.collapsed .toc-header-buttons {
     width: 100%;
     height: 100%;
@@ -1150,15 +1228,16 @@
     font-weight: var(--toc-font-weight-medium);
 }
 
+/* v2.0.0: scan ended below the conversation-API-expected total */
+.toc-count.scan-incomplete {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
 #toc-extension li.toc-navigating > .toc-question-row,
 #toc-extension .toc-answer-row.toc-navigating {
     border-radius: var(--toc-radius-sm);
     animation: tocNavRowPulse 1.2s ease-in-out infinite;
-}
-
-#toc-extension.compact-mode li.toc-navigating a {
-    border-color: var(--toc-accent);
-    animation: tocCompactNavPulse 1.2s ease-in-out infinite;
 }
 
 @keyframes tocNavRowPulse {
@@ -1169,17 +1248,6 @@
     50% {
         background-color: var(--toc-accent-light);
         opacity: 1;
-    }
-}
-
-@keyframes tocCompactNavPulse {
-    0%, 100% {
-        background-color: var(--toc-bg-secondary);
-        transform: scale(1);
-    }
-    50% {
-        background-color: var(--toc-accent-light);
-        transform: scale(1.08);
     }
 }
 
@@ -1288,217 +1356,6 @@
 }
 
 /* =================================================================== */
-/* Compact Mode                                                        */
+/* Compact Mode (REMOVED in v2.0.0 — feature retired; stale           */
+/* `compactMode` storage keys are simply ignored)                      */
 /* =================================================================== */
-
-#toc-extension.compact-mode ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 12px;
-    align-content: flex-start;
-}
-
-#toc-extension.compact-mode li {
-    width: auto;
-    flex: 0 0 auto;
-    border-left: none;
-    margin: 0;
-    padding: 0;
-}
-
-#toc-extension.compact-mode li:hover {
-    border-left-color: transparent;
-}
-
-#toc-extension.compact-mode li a {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-width: 34px;
-    height: 34px;
-    padding: 0 8px;
-    border-radius: var(--toc-radius-md);
-    background: var(--toc-bg-secondary);
-    border: 1px solid var(--toc-border-secondary);
-    font-weight: var(--toc-font-weight-medium);
-    transition: all var(--toc-transition-fast);
-    position: relative;
-}
-
-#toc-extension.compact-mode li a:hover {
-    background: var(--toc-accent);
-    color: white;
-    border-color: var(--toc-accent);
-    box-shadow: var(--toc-shadow-md);
-    transform: translateY(-1px);
-}
-
-#toc-extension.compact-mode li a::before {
-    margin: 0;
-    width: auto;
-    height: auto;
-    background: transparent;
-    color: inherit;
-    font-size: var(--toc-font-size-sm);
-    font-weight: 600;
-}
-
-#toc-extension.compact-mode li a:hover::before {
-    background: transparent;
-    color: white;
-}
-
-/* Hide standard components in compact mode */
-#toc-extension.compact-mode li a .toc-question-text,
-#toc-extension.compact-mode li .toc-copy-btn,
-#toc-extension.compact-mode li .toc-answer-row {
-    display: none !important;
-}
-
-/* Q&A Accent dot glyph indicator inside the badge badge */
-#toc-extension.compact-mode li[data-answer] a::after {
-    content: "•";
-    position: absolute;
-    top: 2px;
-    right: 5px;
-    font-size: 14px;
-    line-height: 1;
-    color: var(--toc-accent);
-    transition: color var(--toc-transition-fast);
-}
-
-#toc-extension.compact-mode li[data-answer]:hover a::after {
-    color: #ffffff;
-}
-
-/* =================================================================== */
-/* Fixed Body-Level Popover Preview                                     */
-/* =================================================================== */
-
-#toc-compact-popover {
-    position: fixed;
-    z-index: 10005;
-    background: var(--toc-bg-primary);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--toc-border-secondary);
-    border-radius: var(--toc-radius-lg);
-    box-shadow: var(--toc-shadow-xl);
-    padding: var(--toc-spacing-lg);
-    opacity: 0;
-    pointer-events: none;
-    transform: scale(0.96);
-    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
-    max-height: 60vh;
-    max-width: 380px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--toc-border-secondary) transparent;
-}
-
-#toc-compact-popover.show {
-    opacity: 1;
-    pointer-events: auto;
-    transform: scale(1);
-}
-
-#toc-compact-popover.toc-dark {
-    background: var(--toc-bg-secondary);
-    border-color: var(--toc-border-secondary);
-}
-
-/* Popover Content Styling */
-.toc-popover-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--toc-spacing-sm);
-    gap: var(--toc-spacing-md);
-}
-
-.toc-popover-badge {
-    background: var(--toc-accent-light);
-    color: var(--toc-accent);
-    font-weight: 700;
-    font-size: var(--toc-font-size-xs);
-    padding: 2px 8px;
-    border-radius: var(--toc-radius-sm);
-    display: inline-block;
-}
-
-.toc-popover-copy-row {
-    display: flex;
-    gap: var(--toc-spacing-xs);
-}
-
-.toc-popover-copy-row button {
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: 1px solid var(--toc-border-secondary);
-    border-radius: var(--toc-radius-sm);
-    cursor: pointer;
-    transition: all var(--toc-transition-fast);
-}
-
-.toc-popover-copy-row button:hover {
-    background: var(--toc-bg-hover);
-    border-color: var(--toc-accent);
-}
-
-.toc-popover-copy-row button svg {
-    stroke: var(--toc-text-secondary);
-    transition: stroke var(--toc-transition-fast);
-}
-
-.toc-popover-copy-row button:hover svg {
-    stroke: var(--toc-accent);
-}
-
-.toc-popover-question {
-    font-size: var(--toc-font-size-sm);
-    color: var(--toc-text-primary);
-    font-weight: 600;
-    line-height: var(--toc-line-height);
-    margin: 0;
-    word-break: break-word;
-}
-
-.toc-popover-divider {
-    height: 1px;
-    background: var(--toc-border-secondary);
-    margin: var(--toc-spacing-md) 0;
-}
-
-.toc-popover-answer-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--toc-spacing-xs);
-}
-
-.toc-popover-answer-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: var(--toc-font-size-xs);
-    font-weight: 700;
-    color: var(--toc-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.toc-popover-answer-body {
-    font-size: var(--toc-font-size-xs);
-    color: var(--toc-text-secondary);
-    line-height: var(--toc-line-height);
-    margin: 0;
-    word-break: break-word;
-    white-space: pre-wrap;
-    max-height: 200px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--toc-border-secondary) transparent;
-}

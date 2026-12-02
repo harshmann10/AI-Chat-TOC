@@ -178,15 +178,18 @@ window.TOC.ThemeManager = class ThemeManager {
         if (!element || !platformKey) return;
 
         const themeId = (this.settings.themes && this.settings.themes[platformKey]) || DEFAULT_THEMES[platformKey] || "emerald";
-        const themeConfig = THEMES[themeId];
-        if (!themeConfig) return;
-
         const isDark = this.getEffectiveDarkMode();
-        const colors = isDark ? themeConfig.dark : themeConfig.light;
+        const colors = (typeof resolveThemeColors === "function")
+            ? resolveThemeColors(themeId, isDark)
+            : ((THEMES[themeId] || THEMES.emerald)[isDark ? "dark" : "light"]);
+        if (!colors) return;
+
+        const contrast = (typeof isLightColor === "function" && isLightColor(colors.accent)) ? "#1a1a2e" : "#ffffff";
 
         element.style.setProperty("--toc-accent", colors.accent, "important");
         element.style.setProperty("--toc-accent-light", colors.accentLight, "important");
         element.style.setProperty("--toc-accent-hover", colors.accentHover, "important");
+        element.style.setProperty("--toc-accent-contrast", contrast, "important");
 
         this.applyDarkMode(element);
     }
@@ -263,10 +266,16 @@ window.TOC.DragManager = class DragManager {
         this.isDragging = false;
         this.hasMoved = false;
         this.isClickOnToggle = false;
+        this.ticking = false;
         this.startX = 0;
         this.startY = 0;
+        this.pendingX = 0;
+        this.pendingY = 0;
         this.startElementX = 0;
         this.startElementY = 0;
+        this.dragBounds = null;
+        this.dragHeader = null;
+        this.dragPointerId = null;
 
         this.boundDrag = this.drag.bind(this);
         this.boundStopDrag = this.stopDrag.bind(this);
@@ -278,6 +287,7 @@ window.TOC.DragManager = class DragManager {
         const header = this.element.querySelector(`.${window.TOC.CONSTANTS.CLASSES.TOC_HEADER}`);
         if (!header) return;
 
+        this.dragHeader = header;
         header.style.cursor = "move";
         header.style.userSelect = "none";
         header.style.touchAction = "none";
@@ -287,13 +297,15 @@ window.TOC.DragManager = class DragManager {
 
     startDrag(e) {
         if (!e.isPrimary) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
 
         const isToggleBtn = e.target.closest(`#${window.TOC.CONSTANTS.IDS.TOC_TOGGLE_BTN}`);
         const isExportBtn = e.target.closest("#toc-export-btn");
         const isScanBtn = e.target.closest("#toc-scan-btn") || e.target.closest("#toc-refresh-btn");
+        const isDockBtn = e.target.closest("#toc-dock-btn");
         const isCollapsed = this.element.classList.contains(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
 
-        if (isExportBtn || isScanBtn) return;
+        if (isExportBtn || isScanBtn || isDockBtn) return;
 
         if (isToggleBtn && !isCollapsed) {
             e.preventDefault();
@@ -302,21 +314,45 @@ window.TOC.DragManager = class DragManager {
             return;
         }
 
+        // v2.0.0: free dragging is disabled while the panel is docked — but
+        // the toggle button still works (collapsed panels expand via the
+        // drag machinery's isClickOnToggle path below).
+        if (!isToggleBtn && (this.element.classList.contains("toc-docked-right") || this.element.classList.contains("toc-docked-left"))) {
+            return;
+        }
+
         e.preventDefault();
         e.stopPropagation();
 
         this.isDragging = true;
         this.hasMoved = false;
+        this.ticking = false;
         this.isClickOnToggle = !!isToggleBtn;
         this.startX = e.clientX;
         this.startY = e.clientY;
+        this.pendingX = e.clientX;
+        this.pendingY = e.clientY;
 
         const rect = this.element.getBoundingClientRect();
         this.startElementX = rect.left;
         this.startElementY = rect.top;
 
-        this.positionManager.applyPosition(this.element, this.startElementX, this.startElementY);
-        this.applyDragStyles();
+        // Cache bounds once at drag start so pointermove never forces layout
+        // reads after style writes (eliminates synchronous layout thrashing).
+        const padding = window.TOC.CONSTANTS.CONSTRAINTS.PADDING;
+        this.dragBounds = {
+            minX: padding,
+            minY: padding,
+            maxX: Math.max(padding, window.innerWidth - rect.width - padding),
+            maxY: Math.max(padding, window.innerHeight - rect.height - padding),
+        };
+
+        try {
+            if (this.dragHeader && this.dragHeader.setPointerCapture) {
+                this.dragHeader.setPointerCapture(e.pointerId);
+                this.dragPointerId = e.pointerId;
+            }
+        } catch (err) { /* ignore */ }
 
         document.addEventListener("pointermove", this.boundDrag);
         document.addEventListener("pointerup", this.boundStopDrag);
@@ -324,37 +360,70 @@ window.TOC.DragManager = class DragManager {
         document.body.style.userSelect = "none";
     }
 
+    _computeConstrainedPos(clientX, clientY) {
+        const b = this.dragBounds;
+        const rawX = this.startElementX + (clientX - this.startX);
+        const rawY = this.startElementY + (clientY - this.startY);
+        if (!b) return { x: rawX, y: rawY };
+        return {
+            x: Math.max(b.minX, Math.min(rawX, b.maxX)),
+            y: Math.max(b.minY, Math.min(rawY, b.maxY)),
+        };
+    }
+
     drag(e) {
         if (!this.isDragging || !e.isPrimary) return;
         e.preventDefault();
 
-        const deltaX = e.clientX - this.startX;
-        const deltaY = e.clientY - this.startY;
+        this.pendingX = e.clientX;
+        this.pendingY = e.clientY;
 
-        if (!this.hasMoved && Math.abs(deltaX) < 3 && Math.abs(deltaY) < 3) return;
-        this.hasMoved = true;
+        if (!this.hasMoved) {
+            if (Math.abs(this.pendingX - this.startX) < 3 && Math.abs(this.pendingY - this.startY) < 3) return;
+            this.hasMoved = true;
+            // Lock left/top once when drag actually begins, then translate on
+            // the GPU compositor via transform: translate3d() until release.
+            this.positionManager.applyPosition(this.element, this.startElementX, this.startElementY);
+            this.applyDragStyles();
+        }
 
-        const constrained = this.positionManager.constrainToViewport(
-            this.startElementX + deltaX,
-            this.startElementY + deltaY,
-            this.element.offsetWidth,
-            this.element.offsetHeight
-        );
-        this.positionManager.applyPosition(this.element, constrained.x, constrained.y);
+        if (!this.ticking) {
+            this.ticking = true;
+            requestAnimationFrame(() => {
+                this.ticking = false;
+                if (!this.isDragging) return;
+                const pos = this._computeConstrainedPos(this.pendingX, this.pendingY);
+                const tx = pos.x - this.startElementX;
+                const ty = pos.y - this.startElementY;
+                this.element.style.setProperty("transform", `translate3d(${tx}px, ${ty}px, 0)`, "important");
+            });
+        }
     }
 
     stopDrag(e) {
         if (!this.isDragging) return;
         this.isDragging = false;
+        this.ticking = false;
 
-        const rect = this.element.getBoundingClientRect();
-        this.positionManager.savePosition(rect.left, rect.top);
+        try {
+            if (this.dragHeader && this.dragPointerId !== null && this.dragHeader.hasPointerCapture && this.dragHeader.hasPointerCapture(this.dragPointerId)) {
+                this.dragHeader.releasePointerCapture(this.dragPointerId);
+            }
+        } catch (err) { /* ignore */ }
+        this.dragPointerId = null;
 
-        if (!this.hasMoved && this.isClickOnToggle) {
+        if (this.hasMoved) {
+            const finalClientX = (e && Number.isFinite(e.clientX)) ? e.clientX : this.pendingX;
+            const finalClientY = (e && Number.isFinite(e.clientY)) ? e.clientY : this.pendingY;
+            const pos = this._computeConstrainedPos(finalClientX, finalClientY);
+            this.positionManager.applyPosition(this.element, pos.x, pos.y);
+            this.positionManager.savePosition(pos.x, pos.y);
+            this.removeDragStyles();
+        } else if (this.isClickOnToggle) {
             this.toggleCollapse(true);
         }
 
-        this.removeDragStyles();
+        this.dragBounds = null;
         document.removeEventListener("pointermove", this.boundDrag);
         document.removeEventListener("pointerup", this.boundStopDrag);
         document.removeEventListener("pointercancel", this.boundStopDrag);
@@ -363,6 +432,14 @@ window.TOC.DragManager = class DragManager {
 
     toggleCollapse(isExpanding) {
         if (this._isToggling) return;
+
+        // v2.0.0: collapse is a floating-panel affordance — while docked the
+        // panel is a full-height column whose geometry is owned by the dock
+        // state, so the collapse/expand animation would fight the docked CSS.
+        // The dock button unpins first; toggle-toc here is intentionally inert.
+        if (this.element.classList.contains("toc-docked-right") || this.element.classList.contains("toc-docked-left")) {
+            return;
+        }
 
         const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const rect = this.element.getBoundingClientRect();
@@ -380,7 +457,7 @@ window.TOC.DragManager = class DragManager {
 
             const newX = currentX + expandedWidth - collapsedSize;
             if (toggleBtn) {
-                toggleBtn.title = "Expand Table of Contents (Alt+T)";
+                toggleBtn.title = "Expand Table of Contents (Ctrl+Shift+F)";
             }
 
             if (reduceMotion) {
@@ -425,7 +502,7 @@ window.TOC.DragManager = class DragManager {
             const newX = currentX - (expandedWidth - collapsedSize);
             this.element.classList.remove(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
             if (toggleBtn) {
-                toggleBtn.title = "Collapse Table of Contents (Alt+T)";
+                toggleBtn.title = "Collapse Table of Contents (Ctrl+Shift+F)";
             }
 
             if (savedSize) {
@@ -463,12 +540,23 @@ window.TOC.DragManager = class DragManager {
         this.element.style.opacity = "0.8";
         this.element.style.transition = "none";
         this.element.style.zIndex = "10001";
+        this.element.style.willChange = "transform";
+        // v2.0.0 drag-perf: backdrop-filter must re-sample the moving
+        // background EVERY drag frame (GPU cost scales with the panel area).
+        // Drop it while dragging, restore on release.
+        this.element.style.backdropFilter = "none";
+        this.element.style.webkitBackdropFilter = "none";
+        this.element.style.boxShadow = "none";
     }
 
     removeDragStyles() {
         this.element.style.opacity = "";
         this.element.style.transition = "";
-        this.element.style.zIndex = "10000";
+        this.element.style.zIndex = "";
+        this.element.style.willChange = "";
+        this.element.style.backdropFilter = "";
+        this.element.style.webkitBackdropFilter = "";
+        this.element.style.boxShadow = "";
     }
 };
 
@@ -509,6 +597,12 @@ window.TOC.ResizeManager = class ResizeManager {
     startResize(e) {
         if (!e.isPrimary) return;
 
+        // v2.0.0: resizing is disabled while the panel is docked (its
+        // geometry is owned by the dock state).
+        if (this.element.classList.contains("toc-docked-right") || this.element.classList.contains("toc-docked-left")) {
+            return;
+        }
+
         // Double-tap/click reset check
         const now = Date.now();
         if (now - this.lastTapTime < 300) {
@@ -546,8 +640,9 @@ window.TOC.ResizeManager = class ResizeManager {
 
         if (!this.ticking) {
             requestAnimationFrame(() => {
-                this.applyResize();
                 this.ticking = false;
+                if (!this.isResizing) return;
+                this.applyResize();
             });
             this.ticking = true;
         }
@@ -637,12 +732,18 @@ window.TOC.ResizeManager = class ResizeManager {
     applyResizeStyles(activeHandle) {
         this.element.style.transition = "none";
         this.element.style.zIndex = "10001";
+        this.element.style.backdropFilter = "none";
+        this.element.style.webkitBackdropFilter = "none";
+        this.element.style.boxShadow = "none";
         if (activeHandle) activeHandle.classList.add("resizing");
     }
 
     removeResizeStyles() {
         this.element.style.transition = "";
-        this.element.style.zIndex = "10000";
+        this.element.style.zIndex = "";
+        this.element.style.backdropFilter = "";
+        this.element.style.webkitBackdropFilter = "";
+        this.element.style.boxShadow = "";
         const handles = this.element.querySelectorAll(`.${window.TOC.CONSTANTS.CLASSES.TOC_RESIZE_HANDLE}`);
         handles.forEach(h => h.classList.remove("resizing"));
     }
@@ -831,8 +932,6 @@ window.TOC.UI = class UI {
                     this.toggleTOC();
                 } else if (request.action === "reset-toc-layout") {
                     this.resetLayout();
-                } else if (request.action === "toggle-compact-mode") {
-                    this.toggleCompactModeShortcut();
                 }
             });
         }
@@ -844,6 +943,7 @@ window.TOC.UI = class UI {
                 const existingTOC = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
                 if (existingTOC) {
                     this.pulseContainer(existingTOC);
+                    this.applyDockState(existingTOC); // v2.0.0: dock side may have changed in the popup
                 }
             });
         });
@@ -936,12 +1036,15 @@ window.TOC.UI = class UI {
         // 2. Clear size and position in CSS / inline styles
         this.positionManager.clearSize(tocContainer);
         tocContainer.classList.remove(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
-        tocContainer.classList.remove("compact-mode");
-        this.themeManager.settings.compactMode = false;
+        tocContainer.classList.remove("compact-mode"); // legacy class — retired in v2.0.0, harmless
+        tocContainer.classList.remove("toc-sticky-enabled", "toc-docked-right", "toc-docked-left"); // v2.0.0: reset dock
+        this.themeManager.settings.stickyEnabled = false;
+        this.themeManager.settings.preferredDockSide = "right";
+        this.themeManager.settings.dockedSide = "";
         this.themeManager.settings.showAnswers = false;
         const api = (typeof chrome !== 'undefined' && chrome.storage) ? chrome : (typeof browser !== 'undefined' && browser.storage) ? browser : null;
         if (api && api.storage && api.storage.local) {
-            api.storage.local.set({ compactMode: false, showAnswers: false });
+            api.storage.local.set({ stickyEnabled: false, preferredDockSide: "right", dockedSide: "", showAnswers: false });
         }
 
         // 3. Re-calculate defaults
@@ -974,45 +1077,162 @@ window.TOC.UI = class UI {
 
         const isCollapsed = tocContainer.classList.contains(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
 
+        // v2.0.0: collapse/expand is inert while docked (see toggleCollapse).
+        if (tocContainer.classList.contains("toc-docked-right") || tocContainer.classList.contains("toc-docked-left")) {
+            this.showToast("Unpin panel to collapse");
+            return;
+        }
+
         if (this.dragManager && this.dragManager.element === tocContainer) {
             this.dragManager.toggleCollapse(isCollapsed);
         } else if (isCollapsed) {
             // Expand
             tocContainer.classList.remove(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
             const toggleBtn = tocContainer.querySelector('#' + window.TOC.CONSTANTS.IDS.TOC_TOGGLE_BTN);
-            if (toggleBtn) toggleBtn.title = "Collapse Table of Contents (Alt+T)";
+            if (toggleBtn) toggleBtn.title = "Collapse Table of Contents (Ctrl+Shift+F)";
             this.positionManager.saveCollapsedState(false);
             this.clearUnseen();
         } else {
             // Collapse
             tocContainer.classList.add(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
             const toggleBtn = tocContainer.querySelector('#' + window.TOC.CONSTANTS.IDS.TOC_TOGGLE_BTN);
-            if (toggleBtn) toggleBtn.title = "Expand Table of Contents (Alt+T)";
+            if (toggleBtn) toggleBtn.title = "Expand Table of Contents (Ctrl+Shift+F)";
             this.positionManager.saveCollapsedState(true);
         }
 
         this.showToast(isCollapsed ? "TOC expanded" : "TOC collapsed");
     }
 
-    toggleCompactModeShortcut() {
-        const tocContainer = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
-        if (!tocContainer) return;
+    // -----------------------------------------------------------------
+    // Docked ("sticky") panel — v2.0.0. Pins the panel to a viewport
+    // edge as a full-height column (overlay-only: the host page's layout
+    // is never pushed). Free drag & resize are disabled while docked;
+    // undocking restores the previously saved floating position.
+    //
+    // GEOMETRY WAR NOTE: applyPosition/applySize write inline styles with
+    // "important", and inline-important BEATS stylesheet-important — the
+    // docked CSS classes alone can never win. So the dock state applies
+    // its own inline-important geometry, and undocking strips it before
+    // re-applying the saved floating position/size.
+    // -----------------------------------------------------------------
+    isDocked() {
+        if (!this.themeManager.settings.stickyEnabled) return false;
+        const side = this.themeManager.settings.dockedSide;
+        return side === "right" || side === "left";
+    }
 
-        const newMode = !this.themeManager.settings.compactMode;
-        this.themeManager.saveSetting("compactMode", newMode);
-
-        if (newMode) {
-            tocContainer.classList.add("compact-mode");
+    applyDockGeometry(el, side) {
+        // Inline-"important" beats the saved inline float styles — the only
+        // reliable way to own the geometry (see the war note above).
+        const set = (prop, value) => el.style.setProperty(prop, value, "important");
+        set("position", "fixed");
+        set("top", "0");
+        set("bottom", "0");
+        set("height", "100vh");
+        set("height", "100dvh");
+        set("max-height", "none");
+        set("width", "min(340px, 90vw)");
+        if (side === "right") {
+            set("right", "0");
+            set("left", "auto");
         } else {
-            tocContainer.classList.remove("compact-mode");
-            const popover = document.getElementById("toc-compact-popover");
-            if (popover) {
-                popover.classList.remove("show");
-                popover.style.display = "none";
+            set("left", "0");
+            set("right", "auto");
+        }
+    }
+
+    clearDockGeometry(el) {
+        // Remove every dock-owned inline property so the saved floating
+        // position/size (plain inline-important from applyPosition/applySize)
+        // can take over again.
+        ["top", "bottom", "height", "max-height", "width", "left", "right", "position"].forEach((prop) => {
+            el.style.removeProperty(prop);
+        });
+    }
+
+    restoreFloatingPosition(el) {
+        // Re-apply the saved floating position AND size (constrained to
+        // today's viewport — the saved ones may predate a window resize).
+        const saved = this.positionManager.getSavedPosition();
+        const size = this.positionManager.getSavedSize() || { width: 300, height: 400 };
+        if (saved) {
+            const p = this.positionManager.constrainToViewport(saved.x, saved.y, size.width, size.height);
+            this.positionManager.applyPosition(el, p.x, p.y);
+        } else {
+            this.positionManager.applyPosition(el, window.innerWidth - size.width - 40, 60);
+        }
+        this.positionManager.applySize(el, size.width, size.height);
+    }
+
+    applyDockState(tocContainer) {
+        const el = tocContainer || document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
+        if (!el) return;
+        const stickyEnabled = !!this.themeManager.settings.stickyEnabled;
+        el.classList.toggle("toc-sticky-enabled", stickyEnabled);
+
+        const rawSide = this.themeManager.settings.dockedSide;
+        const side = (stickyEnabled && (rawSide === "right" || rawSide === "left")) ? rawSide : "";
+        const prefSide = this.themeManager.settings.preferredDockSide === "left" ? "left" : "right";
+        const wasDocked = el.classList.contains("toc-docked-right") || el.classList.contains("toc-docked-left");
+        el.classList.remove("toc-docked-right", "toc-docked-left");
+        const dockBtn = el.querySelector("#toc-dock-btn");
+        const toggleBtn = el.querySelector('#' + window.TOC.CONSTANTS.IDS.TOC_TOGGLE_BTN);
+
+        if (side === "right" || side === "left") {
+            // Never stay .collapsed while docked — collapsed CSS hides all
+            // content and would render a blank 340px column.
+            if (el.classList.contains(window.TOC.CONSTANTS.CLASSES.COLLAPSED)) {
+                el.classList.remove(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
+                this.positionManager.saveCollapsedState(false);
+                this.clearUnseen();
+            }
+            el.classList.add(side === "right" ? "toc-docked-right" : "toc-docked-left");
+            this.applyDockGeometry(el, side);
+            if (dockBtn) {
+                dockBtn.classList.add("docked");
+                dockBtn.title = `Unpin panel (docked ${side})`;
+            }
+            if (toggleBtn) toggleBtn.title = "Panel pinned — unpin to collapse";
+        } else {
+            // Floating. Strip the dock-owned inline geometry ONLY on an
+            // actual docked→floating transition (e.g. the popup switched
+            // Sticky Mode OFF while pinned). Clearing unconditionally would
+            // wipe the LIVE floating position on unrelated theme changes.
+            if (wasDocked) {
+                this.clearDockGeometry(el);
+                this.restoreFloatingPosition(el);
+            }
+            if (dockBtn) {
+                dockBtn.classList.remove("docked");
+                dockBtn.title = `Pin panel to ${prefSide} edge`;
+            }
+            if (toggleBtn) {
+                const isCollapsed = el.classList.contains(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
+                toggleBtn.title = isCollapsed
+                    ? "Expand Table of Contents (Ctrl+Shift+F)"
+                    : "Collapse Table of Contents (Ctrl+Shift+F)";
             }
         }
+    }
 
-        this.showToast(newMode ? "Compact mode enabled" : "Compact mode disabled");
+    toggleDock(tocContainer) {
+        const el = tocContainer || document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
+        if (this.isDocked()) {
+            // Undock: strip the dock-owned inline geometry and restore the
+            // saved floating position AND size. Keep stickyEnabled true so
+            // #toc-dock-btn stays visible in the header for 1-click re-pin.
+            if (el) {
+                this.clearDockGeometry(el);
+                this.restoreFloatingPosition(el);
+            }
+            this.themeManager.saveSetting("dockedSide", "");
+            this.showToast("Panel unpinned");
+        } else {
+            const side = this.themeManager.settings.preferredDockSide === "left" ? "left" : "right";
+            this.themeManager.saveSetting("dockedSide", side);
+            this.showToast(`Panel pinned to ${side} edge`);
+        }
+        this.applyDockState(el);
     }
 
     ensureTOC() {
@@ -1115,11 +1335,6 @@ window.TOC.UI = class UI {
                 if (isSame && force) {
                     try {
                         this.themeManager.applyTheme(existingTOC, this.config.platformKey);
-                        if (this.themeManager.settings.compactMode) {
-                            existingTOC.classList.add("compact-mode");
-                        } else {
-                            existingTOC.classList.remove("compact-mode");
-                        }
                     } catch (e) { /* ignore */ }
                     return;
                 }
@@ -1227,20 +1442,17 @@ window.TOC.UI = class UI {
 
                 if (countEl) {
                     countEl.textContent = `${questions.length} queries`;
+                    countEl.classList.remove('scan-incomplete');
+                    countEl.title = '';
                 }
 
                 if (addedCount > 0) {
                     this.signalAddedItems(existingTOC, addedCount);
                 }
 
-                // Appearance sync: re-apply theme colors/mode and compact class
+                // Appearance sync: re-apply theme colors/mode
                 try {
                     this.themeManager.applyTheme(existingTOC, this.config.platformKey);
-                    if (this.themeManager.settings.compactMode) {
-                        existingTOC.classList.add("compact-mode");
-                    } else {
-                        existingTOC.classList.remove("compact-mode");
-                    }
                 } catch (e) { /* never break list update */ }
 
                 console.log(`[TOC] Updated in-place with ${questions.length} items`);
@@ -1265,6 +1477,7 @@ window.TOC.UI = class UI {
             this.setupTOCFunctionality(tocContainer);
 
             this.applyInitialPosition(tocContainer);
+            this.applyDockState(tocContainer); // v2.0.0: re-apply dock on every (re)build
 
             const currentTOC = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
             if (currentTOC && currentTOC.parentNode) {
@@ -1320,16 +1533,24 @@ window.TOC.UI = class UI {
             this.handleScanClick(scanBtn);
         });
 
-        if (this.themeManager.settings.compactMode) {
-            tocContainer.classList.add("compact-mode");
-        }
+        // Dock (pin) button (v2.0.0): pin the panel to a viewport edge as a
+        // full-height column; side remembered, floating position restored on
+        // unpin.
+        const dockBtn = document.createElement("button");
+        dockBtn.id = "toc-dock-btn";
+        dockBtn.title = "Pin panel to screen edge";
+        dockBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.toggleDock(tocContainer);
+        });
 
         const toggleBtn = document.createElement("button");
         toggleBtn.id = CONSTANTS.IDS.TOC_TOGGLE_BTN;
-        toggleBtn.title = "Collapse Table of Contents (Alt+T)";
+        toggleBtn.title = "Collapse Table of Contents (Ctrl+Shift+F)";
 
         headerButtons.appendChild(exportBtn);
         headerButtons.appendChild(scanBtn);
+        headerButtons.appendChild(dockBtn);
         headerButtons.appendChild(toggleBtn);
 
         headerContent.appendChild(dragHandle);
@@ -1368,148 +1589,15 @@ window.TOC.UI = class UI {
             if (link) {
                 e.preventDefault();
                 const activeItem = link.closest("li");
-                // Re-clicking the currently navigating item cancels navigation
-                if (activeItem && activeItem.classList.contains("toc-navigating")) {
-                    if (window.TOC && window.TOC.Virtual && window.TOC.Virtual.Navigator && typeof window.TOC.Virtual.Navigator.cancelJump === 'function') {
-                        window.TOC.Virtual.Navigator.cancelJump();
-                    }
-                    return;
-                }
-
-                this.isNavigating = true;
-                if (this._navTimer) clearTimeout(this._navTimer);
-
-                const navSession = ++this._navSessionId;
-                if (activeItem) activeItem.classList.add("toc-navigating");
-
-                // Preserve TOC list scroll: navigation scrolls chat -> C6 observer may
-                // rebuild TOC -> recreated ul would reset to top. Capture + restore.
-                const tocListEl = tocList;
-                const savedListScroll = tocListEl ? tocListEl.scrollTop : 0;
-                const restoreListScroll = () => {
-                    try {
-                        const cur = document.querySelector(`#${window.TOC.CONSTANTS.IDS.TOC_CONTAINER} ul`);
-                        if (cur && savedListScroll > 0) cur.scrollTop = savedListScroll;
-                    } catch (err) { /* ignore */ }
-                };
-
-                try {
-                    const storeId = link.getAttribute("data-store-id");
-                    // Non-ChatGPT platforms: direct DOM navigation (persistent cache
-                    // and Virtual.Navigator are ChatGPT-only). Never call the
-                    // offset-based navigator here — its container/offsetTop guess
-                    // can scroll nowhere and mask the DOM fallback via `ok=true`.
-                    if (this.config.platformKey !== 'chatgpt') {
-                        const questionId = link.getAttribute("href").substring(1);
-                        const targetElement = document.getElementById(questionId);
-                        if (targetElement) {
-                            targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }
-                        restoreListScroll();
-                        return;
-                    }
-                    if (storeId && window.TOC && window.TOC.Virtual) {
-                        let ok = await window.TOC.Virtual.Navigator.navigateTo(storeId, this.config.platformKey);
-                        // (Prompt-bar click fallback removed in v1.9.2 — ChatGPT deleted
-                        // its prompt-navigation UI entirely, so there is no bar to click.)
-                        if (!ok) {
-                            const questionId = link.getAttribute("href").substring(1);
-                            const targetElement = document.getElementById(questionId);
-                            if (targetElement) {
-                                targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                                ok = true;
-                            }
-                        }
-                        const abortReason = window.TOC.Virtual.Navigator && window.TOC.Virtual.Navigator.lastAbortReason;
-                        const wasUserCancel = abortReason === 'user-scroll' || abortReason === 'user-cancel';
-                        if (!ok && !wasUserCancel) {
-                            this.showToast("Message not in view");
-                        } else if (abortReason === 'user-cancel') {
-                            this.showToast("Navigation cancelled");
-                        }
-                        restoreListScroll();
-                    } else {
-                        const questionId = link.getAttribute("href").substring(1);
-                        const targetElement = document.getElementById(questionId);
-                        if (targetElement) {
-                            targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }
-                        restoreListScroll();
-                    }
-                } finally {
-                    if (activeItem) activeItem.classList.remove("toc-navigating");
-                    if (this._navSessionId === navSession) {
-                        this.isNavigating = false;
-                    }
-                }
+                const storeId = link.getAttribute("data-store-id");
+                const fallbackId = link.getAttribute("href").substring(1);
+                await this._navigateRow(activeItem, storeId, fallbackId, tocList);
             } else if (answerNav && !e.target.closest(".toc-answer-copy")) {
                 e.preventDefault();
                 const activeItem = answerNav.closest(".toc-answer-row") || answerNav;
-                // Re-clicking the currently navigating item cancels navigation
-                if (activeItem && activeItem.classList.contains("toc-navigating")) {
-                    if (window.TOC && window.TOC.Virtual && window.TOC.Virtual.Navigator && typeof window.TOC.Virtual.Navigator.cancelJump === 'function') {
-                        window.TOC.Virtual.Navigator.cancelJump();
-                    }
-                    return;
-                }
-
-                this.isNavigating = true;
-                if (this._navTimer) clearTimeout(this._navTimer);
-
-                const navSession = ++this._navSessionId;
-                if (activeItem) activeItem.classList.add("toc-navigating");
-
-                const savedAnswerScroll = tocList ? tocList.scrollTop : 0;
-                const restoreAnswerScroll = () => {
-                    try {
-                        const cur = document.querySelector(`#${window.TOC.CONSTANTS.IDS.TOC_CONTAINER} ul`);
-                        if (cur && savedAnswerScroll > 0) cur.scrollTop = savedAnswerScroll;
-                    } catch (err) { /* ignore */ }
-                };
-
-                try {
-                    const storeId = answerNav.getAttribute("data-store-id") || answerNav.getAttribute("data-nav-id");
-                    // Non-ChatGPT platforms: direct DOM navigation to the answer
-                    // element ID (see question handler above for rationale).
-                    if (this.config.platformKey !== 'chatgpt') {
-                        const targetElement = document.getElementById(answerNav.getAttribute("data-nav-id"));
-                        if (targetElement) {
-                            targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }
-                        restoreAnswerScroll();
-                        return;
-                    }
-                    if (storeId && window.TOC && window.TOC.Virtual) {
-                        // Try storeId first, fallback to element id
-                        let ok = await window.TOC.Virtual.Navigator.navigateTo(storeId, this.config.platformKey);
-                        if (!ok) {
-                            const targetElement = document.getElementById(answerNav.getAttribute("data-nav-id"));
-                            if (targetElement) {
-                                targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                                ok = true;
-                            }
-                        }
-                        const abortReason = window.TOC.Virtual.Navigator && window.TOC.Virtual.Navigator.lastAbortReason;
-                        const wasUserCancel = abortReason === 'user-scroll' || abortReason === 'user-cancel';
-                        if (!ok && !wasUserCancel) {
-                            this.showToast("Message not in view");
-                        } else if (abortReason === 'user-cancel') {
-                            this.showToast("Navigation cancelled");
-                        }
-                        restoreAnswerScroll();
-                    } else {
-                        const targetElement = document.getElementById(answerNav.getAttribute("data-nav-id"));
-                        if (targetElement) {
-                            targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }
-                        restoreAnswerScroll();
-                    }
-                } finally {
-                    if (activeItem) activeItem.classList.remove("toc-navigating");
-                    if (this._navSessionId === navSession) {
-                        this.isNavigating = false;
-                    }
-                }
+                const fallbackId = answerNav.getAttribute("data-nav-id");
+                const storeId = answerNav.getAttribute("data-store-id") || fallbackId;
+                await this._navigateRow(activeItem, storeId, fallbackId, tocList);
             } else if (qCopy) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1566,6 +1654,94 @@ window.TOC.UI = class UI {
         tocContainer.appendChild(resizeLeft);
 
         return tocContainer;
+    }
+
+    /** Shared row-click navigator (questions + answers) with live footer progress. */
+    async _navigateRow(activeItem, storeId, fallbackId, tocList) {
+        if (activeItem && activeItem.classList.contains("toc-navigating")) {
+            if (window.TOC && window.TOC.Virtual && window.TOC.Virtual.Navigator && typeof window.TOC.Virtual.Navigator.cancelJump === "function") {
+                window.TOC.Virtual.Navigator.cancelJump();
+            }
+            return;
+        }
+
+        this.isNavigating = true;
+        if (this._navTimer) clearTimeout(this._navTimer);
+
+        const navSession = ++this._navSessionId;
+        if (activeItem) activeItem.classList.add("toc-navigating");
+
+        const savedScroll = tocList ? tocList.scrollTop : 0;
+        const restoreListScroll = () => {
+            try {
+                const cur = document.querySelector(`#${window.TOC.CONSTANTS.IDS.TOC_CONTAINER} ul`);
+                if (cur && savedScroll > 0) cur.scrollTop = savedScroll;
+            } catch (err) { /* ignore */ }
+        };
+
+        const liveCountEl = () => document.querySelector(`#${window.TOC.CONSTANTS.IDS.TOC_CONTAINER} .toc-count`);
+        const isScanningNow = () => !!(window.TOC && window.TOC.Virtual && window.TOC.Virtual.C7 && window.TOC.Virtual.C7.isScanning && window.TOC.Virtual.C7.isScanning());
+        if (!this._navOriginalCount) {
+            const c = liveCountEl();
+            this._navOriginalCount = c ? c.textContent : null;
+        }
+        let wroteProgress = false;
+        const onProgress = (info) => {
+            if (this._navSessionId !== navSession || isScanningNow()) return;
+            if (!info || !info.text) return;
+            const c = liveCountEl();
+            if (c) {
+                c.textContent = info.text;
+                wroteProgress = true;
+            }
+        };
+
+        try {
+            // Non-ChatGPT platforms: direct DOM scroll (Virtual.Navigator is ChatGPT-only).
+            if (this.config.platformKey !== "chatgpt") {
+                const targetElement = fallbackId ? document.getElementById(fallbackId) : null;
+                if (targetElement) targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
+                restoreListScroll();
+                return;
+            }
+
+            if (storeId && window.TOC && window.TOC.Virtual) {
+                let ok = await window.TOC.Virtual.Navigator.navigateTo(storeId, this.config.platformKey, onProgress);
+                if (!ok && fallbackId) {
+                    const targetElement = document.getElementById(fallbackId);
+                    if (targetElement) {
+                        targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
+                        ok = true;
+                    }
+                }
+                const abortReason = window.TOC.Virtual.Navigator && window.TOC.Virtual.Navigator.lastAbortReason;
+                const wasUserCancel = abortReason === "user-scroll" || abortReason === "user-cancel";
+                if (!ok && !wasUserCancel) {
+                    this.showToast("Message not in view");
+                } else if (abortReason === "user-cancel") {
+                    this.showToast("Navigation cancelled");
+                }
+                restoreListScroll();
+            } else if (fallbackId) {
+                const targetElement = document.getElementById(fallbackId);
+                if (targetElement) targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
+                restoreListScroll();
+            }
+        } finally {
+            if (activeItem) activeItem.classList.remove("toc-navigating");
+            if (this._navSessionId === navSession) {
+                this.isNavigating = false;
+                if (wroteProgress && !isScanningNow()) {
+                    if (this.searchManager && this.searchManager.searchInput && this.searchManager.searchInput.value) {
+                        this.searchManager.updateSearchResults();
+                    } else {
+                        const c = liveCountEl();
+                        if (c && this._navOriginalCount !== null) c.textContent = this._navOriginalCount;
+                    }
+                }
+                this._navOriginalCount = null;
+            }
+        }
     }
 
     showExportMenu(container) {
@@ -1886,208 +2062,16 @@ window.TOC.UI = class UI {
         this.setupDragFunctionality(tocContainer);
         this.setupResizeFunctionality(tocContainer);
         this.restoreCollapsedState(tocContainer);
-
-        const tocList = tocContainer.querySelector("ul");
-        if (tocList) {
-            this.setupCompactPreview(tocContainer, tocList);
-        }
-    }
-
-
-
-    setupCompactPreview(tocContainer, tocList) {
-        let popover = document.getElementById("toc-compact-popover");
-        if (popover) popover.remove();
-        popover = document.createElement("div");
-        popover.id = "toc-compact-popover";
-        document.body.appendChild(popover);
-
-        let hoverTimeout = null;
-        let hideTimeout = null;
-        let activeBadge = null;
-
-        const showPopover = (badge) => {
-            if (!badge || !tocContainer.classList.contains("compact-mode")) return;
-
-            // Cancel any pending hide
-            if (hideTimeout) {
-                clearTimeout(hideTimeout);
-                hideTimeout = null;
-            }
-
-            const num = badge.getAttribute("data-toc-num");
-            const link = badge.querySelector("a");
-            const questionText = link ? link.title : "";
-            const answerText = badge.getAttribute("data-answer");
-            const showAnswers = this.themeManager.settings.showAnswers;
-
-            // Apply theme (accent colors and light/dark mode) matching the active platform settings
-            this.themeManager.applyTheme(popover, this.config.platformKey);
-
-            // Clean content creation
-            popover.replaceChildren();
-
-            const parseSvgNode = (svgStr) => {
-                try {
-                    const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
-                    return document.importNode(doc.documentElement, true);
-                } catch (e) {
-                    return null;
-                }
-            };
-
-            // Header Row: Badge & Copy buttons
-            const header = document.createElement("div");
-            header.className = "toc-popover-header";
-
-            const badgeSpan = document.createElement("span");
-            badgeSpan.className = "toc-popover-badge";
-            badgeSpan.textContent = `#${num}`;
-            header.appendChild(badgeSpan);
-
-            // Copy Row
-            const copyRow = document.createElement("div");
-            copyRow.className = "toc-popover-copy-row";
-
-            // Copy Query Button
-            const copyQBtn = document.createElement("button");
-            copyQBtn.title = "Copy query";
-            const qSvg = parseSvgNode('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>');
-            if (qSvg) copyQBtn.appendChild(qSvg);
-            copyQBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                this.copyToClipboard(questionText, "Query copied!");
-            });
-            copyRow.appendChild(copyQBtn);
-
-            // Copy Answer Button (only if answer exists)
-            if (showAnswers && answerText) {
-                const copyABtn = document.createElement("button");
-                copyABtn.title = "Copy answer";
-                const aSvg = parseSvgNode('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>');
-                if (aSvg) copyABtn.appendChild(aSvg);
-                copyABtn.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    this.copyToClipboard(answerText, "Answer copied!");
-                });
-                copyRow.appendChild(copyABtn);
-            }
-            header.appendChild(copyRow);
-            popover.appendChild(header);
-
-            // Question Text
-            const questionP = document.createElement("p");
-            questionP.className = "toc-popover-question";
-            questionP.textContent = questionText;
-            popover.appendChild(questionP);
-
-            // Answer section (if answer exists & showAnswers is active)
-            if (showAnswers && answerText) {
-                const divider = document.createElement("div");
-                divider.className = "toc-popover-divider";
-                popover.appendChild(divider);
-
-                const answerSection = document.createElement("div");
-                answerSection.className = "toc-popover-answer-section";
-
-                const answerTitle = document.createElement("div");
-                answerTitle.className = "toc-popover-answer-title";
-                answerTitle.textContent = "AI Answer";
-                answerSection.appendChild(answerTitle);
-
-                const answerBody = document.createElement("p");
-                answerBody.className = "toc-popover-answer-body";
-                answerBody.textContent = answerText;
-                answerSection.appendChild(answerBody);
-
-                popover.appendChild(answerSection);
-            }
-
-            // Position popover relative to badge target
-            const badgeRect = badge.getBoundingClientRect();
-
-            // Show popover while hidden to measure its dimensions without flashing at (0,0)
-            popover.style.visibility = "hidden";
-            popover.style.display = "block";
-            const popoverRect = popover.getBoundingClientRect();
-
-            // Calculate horizontal position: centered with badge
-            let left = badgeRect.left + (badgeRect.width / 2) - (popoverRect.width / 2);
-            // Clamp to screen bounds
-            left = Math.max(10, Math.min(left, window.innerWidth - popoverRect.width - 10));
-
-            // Calculate vertical position: default below badge, but flip above if too close to bottom
-            let top = badgeRect.bottom + 8;
-            if (top + popoverRect.height > window.innerHeight - 10 && badgeRect.top - popoverRect.height - 8 > 10) {
-                top = badgeRect.top - popoverRect.height - 8;
-            }
-
-            popover.style.left = `${left}px`;
-            popover.style.top = `${top}px`;
-            popover.style.display = "";
-            popover.style.visibility = "";
-            popover.classList.add("show");
-            activeBadge = badge;
-        };
-
-        const hidePopover = () => {
-            if (hideTimeout) return;
-            hideTimeout = setTimeout(() => {
-                popover.classList.remove("show");
-                activeBadge = null;
-            }, 100);
-        };
-
-        // Event delegation for badges
-        tocList.addEventListener("mouseover", (e) => {
-            const badge = e.target.closest("li");
-            if (!badge) return;
-
-            if (hoverTimeout) clearTimeout(hoverTimeout);
-
-            if (activeBadge === badge) {
-                if (hideTimeout) {
-                    clearTimeout(hideTimeout);
-                    hideTimeout = null;
-                }
-                return;
-            }
-
-            hoverTimeout = setTimeout(() => {
-                showPopover(badge);
-            }, 100);
-        });
-
-        tocList.addEventListener("mouseout", (e) => {
-            if (hoverTimeout) {
-                clearTimeout(hoverTimeout);
-                hoverTimeout = null;
-            }
-            hidePopover();
-        });
-
-        // Let cursor hover inside the popover without hiding it
-        popover.addEventListener("mouseover", () => {
-            if (hideTimeout) {
-                clearTimeout(hideTimeout);
-                hideTimeout = null;
-            }
-        });
-
-        popover.addEventListener("mouseout", (e) => {
-            // Check if cursor moved to a child element inside popover
-            if (popover.contains(e.relatedTarget)) return;
-            hidePopover();
-        });
     }
 
     restoreCollapsedState(tocContainer) {
+        if (this.isDocked()) return;
         const isCollapsed = this.positionManager.getCollapsedState();
         if (isCollapsed) {
             tocContainer.classList.add(window.TOC.CONSTANTS.CLASSES.COLLAPSED);
             const toggleBtn = tocContainer.querySelector('#' + window.TOC.CONSTANTS.IDS.TOC_TOGGLE_BTN);
             if (toggleBtn) {
-                toggleBtn.title = "Expand Table of Contents (Alt+T)";
+                toggleBtn.title = "Expand Table of Contents (Ctrl+Shift+F)";
             }
         }
     }
@@ -2156,6 +2140,9 @@ window.TOC.UI = class UI {
     handleWindowResize() {
         const tocContainer = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
         if (!tocContainer) return;
+        if (this.isDocked() || tocContainer.classList.contains("toc-docked-right") || tocContainer.classList.contains("toc-docked-left")) {
+            return;
+        }
 
         const rect = tocContainer.getBoundingClientRect();
         const constrained = this.positionManager.constrainToViewport(
@@ -2196,17 +2183,29 @@ window.TOC.UI = class UI {
             this.createTOC(true);
             return;
         }
-        const tocContainer = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
-        const countEl = tocContainer ? tocContainer.querySelector('.toc-count') : null;
+
+        // v2.0.0: the scan scrolls the chat, which can trigger TOC rebuilds —
+        // captured element references go STALE mid-scan (progress writes land
+        // on a detached node, the live button keeps its pulsing class). All
+        // state changes below re-query the LIVE nodes.
+        const liveBtn = () => document.querySelector('#toc-extension #toc-scan-btn') || btn;
+        const liveCountEl = () => {
+            const c = document.querySelector('#toc-extension .toc-count');
+            return c || null;
+        };
 
         // If currently scanning, re-clicking stops the scan immediately
-        if (btn.classList.contains('scanning')) {
+        if (btn.classList.contains('scanning') || liveBtn().classList.contains('scanning')) {
             if (window.TOC.Virtual.C7.abort) window.TOC.Virtual.C7.abort();
             else if (window.TOC.Virtual.C7.forceReset) window.TOC.Virtual.C7.forceReset();
-            btn.classList.remove('scanning');
-            btn.title = 'Scan full chat';
+            const b = liveBtn();
+            b.classList.remove('scanning');
+            b.title = 'Scan full chat';
+            const countEl = liveCountEl();
             if (countEl && this._scanOriginalCount) {
                 countEl.textContent = this._scanOriginalCount;
+                countEl.classList.remove('scan-incomplete');
+                countEl.title = '';
             }
             this.showToast('Scan stopped');
             return;
@@ -2214,8 +2213,10 @@ window.TOC.UI = class UI {
         btn.classList.add('scanning');
         btn.title = 'Scanning... (click to stop)';
         const originalTitle = 'Scan full chat';
-        const originalCount = countEl ? countEl.textContent : '';
+        const originalCount = liveCountEl() ? liveCountEl().textContent : '';
         this._scanOriginalCount = originalCount;
+        const countEl0 = liveCountEl();
+        if (countEl0) countEl0.classList.remove('scan-incomplete');
         // Fix: Count user only for toast (not user+assistant)
         const beforeUserCount = (() => {
             try {
@@ -2223,7 +2224,23 @@ window.TOC.UI = class UI {
             } catch (e) { }
             return document.querySelectorAll('#toc-extension li').length;
         })();
+        // v2.0.0: expected user-message total from C3 (only when C3 actually
+        // merged — otherwise C6-only stores have only the current viewport and
+        // would show e.g. `18/6` mid-scan).
+        const expectedTotal = (() => {
+            try {
+                if (window.TOC.StoreManager) {
+                    const store = window.TOC.StoreManager.getStore();
+                    const all = store.getAll();
+                    const hasC3 = typeof store.apiTotal === 'number' || all.some(m => m && m.source === 'c3');
+                    if (!hasC3) return null;
+                    return all.filter(m => m.role === 'user' && m.isVisible !== false && !m.isUserSystemMessage).length;
+                }
+            } catch (e) { }
+            return null;
+        })();
         const updateProgress = (info) => {
+            const countEl = liveCountEl();
             if (!countEl) return;
             if (info.paused) {
                 countEl.textContent = 'Scan paused — keep tab active';
@@ -2231,7 +2248,9 @@ window.TOC.UI = class UI {
             } else if (info.isSmall) {
                 countEl.textContent = `Scanned ${info.found} messages`;
             } else if (info.found !== undefined) {
-                countEl.textContent = `Scanning... ${info.found} found`;
+                countEl.textContent = expectedTotal
+                    ? `Scanning... ${info.found}/${expectedTotal}`
+                    : `Scanning... ${info.found} found`;
             }
         };
         try {
@@ -2240,10 +2259,13 @@ window.TOC.UI = class UI {
                 if (window.TOC.Virtual._captureSession) scanSession = window.TOC.Virtual._captureSession();
             } catch (e) { /* ignore */ }
             await window.TOC.Virtual.C7.scan(this.config.platformKey, updateProgress, (found) => {
-                btn.classList.remove('scanning');
-                btn.title = originalTitle;
+                const b = liveBtn();
+                b.classList.remove('scanning');
+                b.title = originalTitle;
+                const countEl = liveCountEl();
                 if (countEl) countEl.textContent = originalCount;
                 this.createTOC(true);
+                const tocContainer = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
                 if (tocContainer) this.pulseContainer(tocContainer);
                 // Fix: Toast counts user only, not total
                 let userNew = found;
@@ -2251,14 +2273,26 @@ window.TOC.UI = class UI {
                     if (window.TOC.StoreManager) {
                         const afterUser = window.TOC.StoreManager.getStore().getUserMessages().length;
                         userNew = Math.max(0, afterUser - beforeUserCount);
+                        // v2.0.0: amber "incomplete" state when the scan ended
+                        // below the C3-expected total (a hidden/throttled tab
+                        // shortchanges scans — the exporter-style budget can't
+                        // run at full speed in the background).
+                        const countEl2 = liveCountEl();
+                        if (countEl2 && expectedTotal && afterUser < expectedTotal) {
+                            countEl2.textContent = `${afterUser}/${expectedTotal} · incomplete`;
+                            countEl2.classList.add('scan-incomplete');
+                            countEl2.title = 'Scan reached fewer messages than the conversation API knows about — rescan with the tab in the foreground';
+                        }
                     }
                 } catch (e) { }
                 this.showToast(userNew > 0 ? `Scan complete — ${userNew} new messages` : 'Scan complete');
             }, scanSession);
         } catch (e) {
             console.warn('[TOC] Scan failed', e);
-            btn.classList.remove('scanning');
-            btn.title = originalTitle;
+            const b = liveBtn();
+            b.classList.remove('scanning');
+            b.title = originalTitle;
+            const countEl = liveCountEl();
             if (countEl) countEl.textContent = originalCount;
             this.showToast('Scan failed');
         }

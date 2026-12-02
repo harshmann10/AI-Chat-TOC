@@ -89,8 +89,35 @@
                 </div>
 
                 <div class="section-group">
-                    <label class="section-label">Platform Themes</label>
-                    <div id="platform-list"></div>
+                    <div class="section-header-row">
+                        <label class="section-label">Platform Accent</label>
+                        <button id="apply-theme-all" class="apply-all-btn" type="button"
+                            title="Apply this accent color to all 5 platforms">Apply to all</button>
+                    </div>
+                    <div id="platform-pills" class="platform-pills"></div>
+                    <div class="theme-palette-card">
+                        <div class="palette-top-row">
+                            <span id="active-theme-name" class="active-theme-name">Emerald</span>
+                            <span id="active-theme-hex" class="active-theme-hex">#10a37f</span>
+                        </div>
+                        <div id="palette-swatches" class="palette-swatches"></div>
+                        <div class="custom-color-row" id="custom-color-row">
+                            <input type="range" id="custom-hue-slider" class="custom-hue-slider" min="0" max="360"
+                                value="165" aria-label="Custom accent hue">
+                            <input type="text" id="custom-hex-input" class="custom-hex-input" maxlength="7"
+                                placeholder="#10a37f" spellcheck="false" aria-label="Custom hex color">
+                        </div>
+                        <div class="theme-mini-preview" id="theme-mini-preview">
+                            <div class="preview-header">
+                                <span class="preview-title">Table of Contents</span>
+                                <span class="preview-badge">Preview</span>
+                            </div>
+                            <div class="preview-row">
+                                <span class="preview-num">1</span>
+                                <span class="preview-text">How do I structure a modular API?</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="reset-area">
@@ -110,23 +137,46 @@
                 <div class="settings-group">
                     <div class="setting-card">
                         <div class="setting-info">
+                            <span class="setting-label">Sticky / Docked Mode</span>
+                            <span class="setting-desc">Pin the panel to a screen edge &amp; show pin button in TOC</span>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggle-sticky-enabled">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="dock-side-row" id="dock-side-row">
+                        <div class="mode-switcher">
+                            <button class="mode-option dock-option" data-dock="left" type="button">
+                                <span class="mode-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                        <line x1="9" y1="3" x2="9" y2="21"/>
+                                        <rect x="4" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" opacity="0.35"/>
+                                    </svg>
+                                </span>
+                                <span class="mode-text">Pin Left</span>
+                            </button>
+                            <button class="mode-option dock-option" data-dock="right" type="button">
+                                <span class="mode-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                        <line x1="15" y1="3" x2="15" y2="21"/>
+                                        <rect x="16" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" opacity="0.35"/>
+                                    </svg>
+                                </span>
+                                <span class="mode-text">Pin Right</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="setting-card">
+                        <div class="setting-info">
                             <span class="setting-label">Show answers in TOC</span>
                             <span class="setting-desc">Display AI response previews &amp; enable deep search</span>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="toggle-show-answers">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="setting-card">
-                        <div class="setting-info">
-                            <span class="setting-label">Compact Navigation Mode</span>
-                            <span class="setting-desc">Display numbered grid badges for fast navigation &amp; hover
-                                previews</span>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="toggle-compact-mode">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
