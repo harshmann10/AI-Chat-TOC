@@ -1,6 +1,6 @@
 # ChatGPT Outline for Firefox
 
-A Firefox-only fork of [AI Chat TOC](https://github.com/harshmann10/AI-Chat-TOC) for navigating long ChatGPT conversations. The baseline registers content scripts only on `chatgpt.com` and retains the upstream host and storage permissions. Storage and network hardening are deferred.
+A Firefox-only fork of [AI Chat TOC](https://github.com/harshmann10/AI-Chat-TOC) for navigating long ChatGPT conversations. Firefox content scripts and keyboard routing are scoped to `https://chatgpt.com`. The package requests the ChatGPT host permission and `storage` and exposes no web-accessible resources. The session, account, conversation, pagination, and shared-chat requests target ChatGPT's origin. The popup's sponsor link opens a tab on user click and requires no additional host permission.
 
 The fork starts at **0.1.0** and uses an independent numeric `MAJOR.MINOR.PATCH` version in the Firefox manifest. Its stable Firefox add-on ID is `{bd5f6873-abc3-40de-b590-9daedf9aade7}`. The upstream baseline is [release v2.0.0](https://github.com/harshmann10/AI-Chat-TOC/releases/tag/v2.0.0) at [`e18513c40f72ffc5d743b65270d2300240ef8022`](https://github.com/harshmann10/AI-Chat-TOC/commit/e18513c40f72ffc5d743b65270d2300240ef8022).
 
@@ -11,11 +11,14 @@ With PowerShell 7 (`pwsh`) available, run from the repository root:
 ```bash
 pwsh -NoProfile -File ./build.ps1
 unzip -t firefox.zip
+python3 scripts/check-firefox-package.py firefox.zip
 ```
 
 In a separate Firefox test profile, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the unsigned `firefox.zip`. Firefox removes the temporary add-on when it restarts. [Mozilla’s temporary installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
 
-For a manual smoke test, open a ChatGPT conversation, confirm outline search and navigation to an older turn, then switch chats and confirm that the outline updates. Toggle docked mode and test the extension shortcut.
+For a manual smoke test, open a ChatGPT conversation, confirm outline search and navigation to an older turn, then switch chats and confirm that the outline updates. Change a popup setting and test the shortcut on ChatGPT and on an unrelated site.
+
+`build.ps1` produces the Firefox distribution. `dev.ps1` stages separate unpacked Firefox and upstream Chromium folders with the development harness. The Firefox folder uses the same origin restrictions as the release.
 
 ## Baseline checks
 

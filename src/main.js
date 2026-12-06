@@ -207,6 +207,8 @@ const TOC_PERF = {
 // Site Configurations
 // =============================================================================
 
+const firefoxBuild = globalThis.chrome?.runtime?.getManifest?.().manifest_version === 2;
+
 const SITES = {
     // =========================================================================
     // ChatGPT Configuration
@@ -311,7 +313,10 @@ const SITES = {
             }
         },
     },
+};
 
+// Keep upstream adapters available in the Chromium development build.
+if (!firefoxBuild) Object.assign(SITES, {
     // =========================================================================
     // Gemini Configuration
     // =========================================================================
@@ -746,13 +751,15 @@ const SITES = {
             }
         },
     },
-};
+});
 
 // =============================================================================
 // Router - Detect current site and initialize
 // =============================================================================
 
 (function () {
+    if (firefoxBuild && location.origin !== 'https://chatgpt.com') return;
+
     let activeAdapter = null;
 
     for (const key in SITES) {

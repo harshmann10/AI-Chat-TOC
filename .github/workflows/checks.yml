@@ -28,3 +28,6 @@ jobs:
 
       - name: Check Firefox ZIP
         run: unzip -t firefox.zip
+
+      - name: Check Firefox package scope and references
+        run: python3 scripts/check-firefox-package.py firefox.zip

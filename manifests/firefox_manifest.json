@@ -8,11 +8,7 @@
     "128": "icons/icon128.png"
   },
   "permissions": [
-    "*://chatgpt.com/*",
-    "*://gemini.google.com/*",
-    "*://www.perplexity.ai/*",
-    "*://claude.ai/*",
-    "*://grok.com/*",
+    "https://chatgpt.com/*",
     "storage"
   ],
   "background": {
@@ -34,7 +30,10 @@
   "content_scripts": [
     {
       "matches": [
-        "*://chatgpt.com/*"
+        "https://chatgpt.com/*"
+      ],
+      "include_globs": [
+        "https://chatgpt.com/*"
       ],
       "js": [
         "themes.js",

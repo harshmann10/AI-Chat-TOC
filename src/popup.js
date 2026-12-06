@@ -2,6 +2,7 @@
  * AI Chat TOC – Popup Logic
  */
 document.addEventListener('DOMContentLoaded', async () => {
+    const firefoxBuild = globalThis.chrome?.runtime?.getManifest?.().manifest_version === 2;
 
     // ── Storage helper (MV2 / MV3 compat) ────────────────────────
     const storageAPI = (typeof chrome !== 'undefined' && chrome.storage)
@@ -370,13 +371,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const customHueSlider = document.getElementById('custom-hue-slider');
     const customHexInput = document.getElementById('custom-hex-input');
 
-    const PLATFORMS = [
-        { key: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com' },
+    const PLATFORMS = [{ key: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com' }];
+    if (!firefoxBuild) PLATFORMS.push(
         { key: 'claude', name: 'Claude', host: 'claude.ai' },
         { key: 'gemini', name: 'Gemini', host: 'gemini.google.com' },
         { key: 'perplexity', name: 'Perplexity', host: 'perplexity.ai' },
         { key: 'grok', name: 'Grok', host: 'grok.com' }
-    ];
+    );
 
     let selectedPlatform = 'chatgpt';
     let customSaveTimer = null;
@@ -609,7 +610,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         syncDynamicAccent();
     }
 
-    if (applyAllBtn) {
+    if (firefoxBuild) {
+        applyAllBtn?.remove();
+    } else if (applyAllBtn) {
         applyAllBtn.addEventListener('click', () => {
             const activeThemeId = getPlatformThemeId(selectedPlatform);
             PLATFORMS.forEach(p => {
@@ -638,19 +641,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         refreshCacheStats();
         renderThemePicker();
 
-        // Broadcast layout reset command to all content tabs
+        // Reset layouts in tabs served by this build.
         const api = (typeof chrome !== 'undefined') ? chrome : (typeof browser !== 'undefined') ? browser : null;
         if (api && api.tabs) {
-            api.tabs.query({}, (tabs) => {
+            const query = firefoxBuild ? { url: 'https://chatgpt.com/*' } : {};
+            api.tabs.query(query, (tabs) => {
                 tabs.forEach(tab => {
-                    api.tabs.sendMessage(tab.id, { action: "reset-toc-layout" }).catch(() => { });
+                    if (firefoxBuild && (!tab.url || new URL(tab.url).origin !== 'https://chatgpt.com')) return;
+                    api.tabs.sendMessage(tab.id, { action: "reset-toc-layout" }, () => {
+                        void api.runtime.lastError;
+                    });
                 });
             });
         }
     });
 
     // ── Init ─────────────────────────────────────────────────────
-    selectedPlatform = await detectActivePlatform();
+    if (!firefoxBuild) selectedPlatform = await detectActivePlatform();
     refreshModeUI();
     refreshShowAnswersUI();
     refreshDockUI();
