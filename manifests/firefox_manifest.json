@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "AI Chat TOC",
-  "version": "2.0.0",
-  "description": "Adds a Table of Contents to ChatGPT, Gemini, Perplexity, Claude, and Grok",
+  "name": "ChatGPT Outline for Firefox",
+  "version": "0.1.0",
+  "description": "Adds a table of contents to ChatGPT conversations in Firefox.",
   "icons": {
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
@@ -34,11 +34,7 @@
   "content_scripts": [
     {
       "matches": [
-        "*://chatgpt.com/*",
-        "*://gemini.google.com/*",
-        "*://www.perplexity.ai/*",
-        "*://claude.ai/*",
-        "*://grok.com/*"
+        "*://chatgpt.com/*"
       ],
       "js": [
         "themes.js",
@@ -62,7 +58,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "ai-chat-toc@extension",
+      "id": "{bd5f6873-abc3-40de-b590-9daedf9aade7}",
       "data_collection_permissions": {
         "required": ["none"]
       }

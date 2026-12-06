@@ -1,0 +1,30 @@
+name: Firefox checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Check JavaScript syntax
+        run: git ls-files -z '*.js' | xargs -0 -n 1 node --check
+
+      - name: Build Firefox ZIP
+        run: pwsh -NoProfile -File ./build.ps1
+
+      - name: Check Firefox ZIP
+        run: unzip -t firefox.zip

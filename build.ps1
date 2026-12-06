@@ -29,6 +29,7 @@ function Create-ExtensionZip {
     if (Test-Path $iconsDir) {
         Copy-Item -Path $iconsDir -Destination $tempFolder -Recurse
     }
+    Copy-Item -Path LICENSE -Destination $tempFolder -ErrorAction Stop
     
     # 4. Copy the specific manifest and rename it to manifest.json at the root
     $manifestPath = "$manifestsDir/$manifestName"
@@ -89,6 +90,5 @@ function Create-ExtensionZip {
     Write-Host "Successfully created $zipName`n"
 }
 
-# Build both versions
-Create-ExtensionZip -manifestName "chrome_manifest.json" -zipName "chrome.zip"
+# Build the fork's Firefox package.
 Create-ExtensionZip -manifestName "firefox_manifest.json" -zipName "firefox.zip"
