@@ -44,28 +44,22 @@ window.TOC.SELECTORS = {
         scrollContainerAlt: 'div.\\@w-sm\\/main\\:\\[scrollbar-gutter\\:var\\(--stage-scroll-gutter\\)\\]',
     },
     gemini: {
-        userMessage: '.query-text-line, .user-message, .query, user-query',
-        assistantMessage: '.model-response-text, .model-response, [class*="response"]',
-        turnContainer: '.conversation-turn, [class*="turn"]',
-        scrollContainer: 'main, [role="main"]',
-    },
-    perplexity: {
-        userMessage: 'h1.group\\/query, div.group\\/query, .flex.flex-col.gap-1.pb-2',
-        assistantMessage: '.prose, [class*="prose"]',
-        turnContainer: '[class*="group/query"]',
-        scrollContainer: 'main',
+        userMessage: "[data-test-id='user-query'], [data-testid='user-query'], user-query, .user-message, .query",
+        assistantMessage: "[data-test-id='model-response'], [data-testid='model-response'], message-content .markdown, .model-response-text, message-content, model-response",
+        turnContainer: '.conversation-container, .conversation-turn',
+        scrollContainer: "[data-test-id='chat-history-container'], infinite-scroller.chat-history, chat-window infinite-scroller, [data-test-id='chat-container'] [class*='base-ui-disable-scrollbar'], [role='main'], main",
     },
     claude: {
-        userMessage: '[data-testid="user-message"], .human-message, [class*="human"], [class*="font-user-message"], .flex-wrap.justify-end',
-        assistantMessage: '[data-testid="ai-message"], .font-claude-response, .font-claude-response-body',
-        turnContainer: '.mb-1.mt-6.group',
-        scrollContainer: '[data-testid="conversation-turn-list"], main',
+        userMessage: '[data-testid="transcript-row"] [data-testid="user-message"], [data-testid="transcript-row"] [data-perf-row="human"], [data-cds="UserMessage"], [data-testid="user-message"], .human-message, [class*="font-user-message"]',
+        assistantMessage: '[data-testid="assistant-message"] [data-cds="Prose"], [data-testid="assistant-message"], [data-cds="AssistantMessage"], [data-testid="ai-message"], .font-claude-response, .font-claude-response-body',
+        turnContainer: '[data-testid="transcript-row"], [data-transcript-row="true"], .mb-1.mt-6.group',
+        scrollContainer: '[data-testid="pane-scroller"], [data-testid="conversation-turn-list"], [data-testid="chat-column"], main',
     },
     grok: {
-        userMessage: ".message-bubble.bg-surface-l1, .user-message, [data-testid='user-message'], .message-user",
-        assistantMessage: '.message-bubble:not(.bg-surface-l1), [class*="assistant"]',
-        turnContainer: '[class*="message"], [class*="bubble"]',
-        scrollContainer: 'main',
+        userMessage: "[data-testid='user-message'], [data-user-message-row], .message-bubble.bg-surface-l1, .user-message, .message-user",
+        assistantMessage: "[data-testid='assistant-message'], [data-response-markdown='true'], .message-bubble:not(.bg-surface-l1), [class*='assistant']",
+        turnContainer: "[data-plane-row], [id^='response-']",
+        scrollContainer: "[data-testid='chat-transcript-scroller'], #grok-content-area, [role='main'], main",
     }
 };
 
@@ -186,6 +180,449 @@ window.TOC.dom = {
         return out;
     },
     /**
+     * Extract normalized text without triggering synchronous layout reflows
+     * (avoids `innerText` and avoids `cloneNode(true)` mutations).
+     */
+    _normText(el, skipSelector) {
+        if (!el) return '';
+        try {
+            const BLOCK_TAGS = 'p, div, li, pre, blockquote, h1, h2, h3, h4, h5, h6, tr, td, th';
+            const out = [];
+            let lastBlock = null;
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                    const parent = node.parentElement;
+                    if (!parent) return NodeFilter.FILTER_REJECT;
+                    if (skipSelector && parent.closest(skipSelector)) return NodeFilter.FILTER_REJECT;
+                    return NodeFilter.FILTER_ACCEPT;
+                },
+            });
+            let node;
+            while ((node = walker.nextNode())) {
+                const parent = node.parentElement;
+                const blk = parent ? parent.closest(BLOCK_TAGS) : null;
+                const prevSib = node.previousSibling;
+                if ((lastBlock && blk && blk !== lastBlock) || (prevSib && prevSib.nodeName === 'BR')) {
+                    out.push(' ');
+                }
+                out.push(node.nodeValue);
+                lastBlock = blk;
+            }
+            return out.join('').replace(/\s+/g, ' ').trim();
+        } catch (e) {
+            return '';
+        }
+    },
+    /** Parse translateY(<px>) from an inline transform string (Grok virtualizer). */
+    _planeOffsetY(rowEl, fallbackEl) {
+        try {
+            if (rowEl && rowEl.style && rowEl.style.transform) {
+                const m = rowEl.style.transform.match(/translateY\(\s*([-0-9.]+)px\s*\)/i);
+                if (m) return parseFloat(m[1]);
+            }
+        } catch (e) { /* ignore */ }
+        return fallbackEl ? fallbackEl.offsetTop : 0;
+    },
+    /** Derive a Grok gateway turn UUID from a plane row or bubble element. */
+    _grokTurnUuid(el) {
+        if (!el) return null;
+        try {
+            const row = el.closest ? el.closest('[data-plane-row]') : null;
+            const rawPlane = row && row.getAttribute('data-plane-row');
+            if (rawPlane) return rawPlane.replace(/^gateway:/i, '');
+            const rowBox = el.closest ? el.closest('[id^="response-"]') : null;
+            if (rowBox && rowBox.id) return rowBox.id.replace(/^response-/i, '');
+            const labelledBy = el.getAttribute && el.getAttribute('aria-labelledby');
+            if (labelledBy && labelledBy.startsWith('turn-heading-')) {
+                return labelledBy.slice('turn-heading-'.length);
+            }
+        } catch (e) { /* ignore */ }
+        return null;
+    },
+    /**
+     * Extract clean Grok queries + paired assistant answers from mounted plane rows.
+     * Shared by SITES.grok.getQueries() fallback and C6.scanCurrent('grok').
+     */
+    extractGrokQueries() {
+        try {
+            const grokSel = (window.TOC && window.TOC.SELECTORS && window.TOC.SELECTORS.grok) || {};
+            const candidates = (grokSel.userMessage || "[data-testid='user-message']").split(',').map((s) => s.trim()).filter(Boolean);
+            let userEls = [];
+            for (const s of candidates) {
+                const list = Array.from(document.querySelectorAll(s));
+                if (list.length > 0) { userEls = list; break; }
+            }
+            const results = [];
+            const seenKeys = new Set();
+            const USER_SKIP = '[data-no-copy="true"], h2, [data-testid="user-message-actions"]';
+            const ASST_SKIP = '[data-no-copy="true"], h2, [data-testid="conversation-trace-slot"], [data-testid="response-footer-actions"], [data-testid="conversation-response-sources"], section[data-pdf-exclude="true"]';
+
+            const extractUserText = (el) => {
+                const bubbleNodes = Array.from(el.querySelectorAll('[data-bubble-text]'));
+                let text = '';
+                if (bubbleNodes.length > 0) {
+                    text = bubbleNodes.map((n) => this._normText(n, USER_SKIP)).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                } else {
+                    text = this._normText(el, USER_SKIP);
+                }
+                return text || '[Attachment]';
+            };
+
+            const extractAsstText = (el) => {
+                const mdNodes = Array.from(el.querySelectorAll('[data-response-markdown="true"], [data-streamdown-chat-markdown]'));
+                if (mdNodes.length > 0) {
+                    const mdText = mdNodes.map((n) => this._normText(n)).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                    if (mdText) return mdText;
+                }
+                return this._normText(el, ASST_SKIP);
+            };
+
+            for (let i = 0; i < userEls.length; i++) {
+                const el = userEls[i];
+                const text = extractUserText(el);
+                const planeRow = el.closest('[data-plane-row]');
+                const turnId = this._grokTurnUuid(el);
+                const offsetTop = this._planeOffsetY(planeRow, el);
+                const dedupKey = turnId || `${text.slice(0, 100)}#${i}`;
+                if (seenKeys.has(dedupKey)) continue;
+                seenKeys.add(dedupKey);
+
+                // Find corresponding assistant reply in following sibling [data-plane-row] / turn wrapper
+                let answer = '';
+                let answerElement = null;
+                let answerId = null;
+                let answerOffsetTop = null;
+                try {
+                    const rowWrapper = planeRow || el.closest('[id^="response-"]') || el.parentElement;
+                    let next = rowWrapper ? rowWrapper.nextElementSibling : null;
+                    while (next) {
+                        if (next.querySelector && next.querySelector("[data-testid='user-message'], [data-user-message-row], .bg-surface-l1")) {
+                            break;
+                        }
+                        const asstEl = (next.matches && next.matches("[data-testid='assistant-message']"))
+                            ? next
+                            : (next.querySelector && (next.querySelector("[data-testid='assistant-message']") || next.querySelector('.message-bubble:not(.bg-surface-l1)')));
+                        if (asstEl) {
+                            const asstText = extractAsstText(asstEl);
+                            if (asstText) {
+                                answerElement = asstEl;
+                                answer = asstText;
+                                answerId = this._grokTurnUuid(asstEl);
+                                answerOffsetTop = this._planeOffsetY(next.matches && next.matches('[data-plane-row]') ? next : next.closest?.('[data-plane-row]'), asstEl);
+                                break;
+                            }
+                        }
+                        next = next.nextElementSibling;
+                    }
+                } catch (e) { /* silently ignore */ }
+
+                results.push({
+                    id: turnId,
+                    turnId,
+                    text,
+                    element: el,
+                    answer,
+                    answerElement,
+                    answerId,
+                    offsetTop,
+                    answerOffsetTop,
+                });
+            }
+            return results;
+        } catch (e) {
+            return [];
+        }
+    },
+    /**
+     * Extract clean Gemini queries + aligned answers (same .conversation-container
+     * holds BOTH <user-query> and <model-response>; strips visually-hidden
+     * "You said" / "Gemini said" labels).
+     */
+    extractGeminiQueries() {
+        try {
+            const gemSel = (window.TOC && window.TOC.SELECTORS && window.TOC.SELECTORS.gemini) || {};
+            // Gemini has two live frontends:
+            //   - old Angular UI: <user-query> / <model-response> inside .conversation-container
+            //   - new React UI: <section data-test-id="user-query"> / <section data-test-id="model-response">
+            //     inside a per-turn <div id="<server hex id>">
+            const rawContainers = Array.from(document.querySelectorAll(
+                gemSel.userMessage || "[data-test-id='user-query'], [data-testid='user-query'], user-query, .user-message, .query"
+            ));
+            const containers = rawContainers.filter((el) => !rawContainers.some((other) => other !== el && other.contains(el)));
+            const results = [];
+            const seen = new Set();
+            const USER_SKIP = '.cdk-visually-hidden, .screen-reader-user-query-label, h5, button, [data-testid="user-turn-actions"], [data-testid="user-prompt-collapse-toggle"], [aria-hidden="true"]';
+            const ASST_SKIP = '.cdk-visually-hidden, .screen-reader-model-response-label, h6, thinking-overlay, model-thoughts, .response-container-header, .response-container-footer, sources-list, message-actions, button, [role="toolbar"], [data-testid="chat-response-action-bar"], [data-testid="image-media-container"], [data-testid="response-language-live-region"], [data-testid="table-more-options-button"], [data-testid="response-regenerate-button"], [aria-hidden="true"], script, style';
+
+            const extractModelAnswer = (mr) => {
+                if (!mr) return '';
+                const bodyEl = mr.querySelector('[data-inline-copy-host], message-content .markdown, .model-response-text, message-content');
+                if (bodyEl) {
+                    const t = this._normText(bodyEl, ASST_SKIP);
+                    if (t) return t;
+                }
+                const fallback = this._normText(mr, ASST_SKIP);
+                if (fallback) return fallback;
+                return mr.querySelector('img') ? '[Generated image]' : '';
+            };
+
+            const extractUserPrompt = (container) => {
+                const promptContentEl = container.querySelector('[data-testid="user-prompt-content"], [data-test-id="user-prompt-content"]');
+                if (promptContentEl) {
+                    const t = this._normText(promptContentEl, USER_SKIP);
+                    if (t) return t;
+                }
+                const lineNodes = Array.from(container.querySelectorAll('.query-text-line'));
+                if (lineNodes.length > 0) {
+                    const t = lineNodes.map((n) => this._normText(n, USER_SKIP)).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                    if (t) return t;
+                }
+                return this._normText(container, USER_SKIP) || '[Attachment]';
+            };
+
+            const userSel = gemSel.userMessage || "[data-test-id='user-query'], [data-testid='user-query'], user-query, .user-message, .query";
+            const resolveTurnContainer = (container) => {
+                const legacy = container.closest(gemSel.turnContainer || '.conversation-container, .conversation-turn');
+                if (legacy) return legacy;
+                // New React UI: walk up to the nearest per-turn ancestor with a server id.
+                // Stop if an ancestor wraps multiple user queries so we never latch onto a
+                // shared chat-level container (e.g. #chat-history / #root) and mispair answers.
+                let p = container.parentElement;
+                for (let depth = 0; p && p !== document.body && depth < 8; depth++, p = p.parentElement) {
+                    const matched = Array.from(p.querySelectorAll(userSel));
+                    const outerCount = matched.filter((el) => !matched.some((other) => other !== el && other.contains(el))).length;
+                    if (outerCount > 1) break;
+                    if (p.id && !p.id.startsWith('toc-')) return p;
+                }
+                return container.parentElement;
+            };
+
+            if (containers.length > 0) {
+                containers.forEach((container) => {
+                    const text = extractUserPrompt(container);
+
+                    let answer = '';
+                    let answerElement = null;
+                    let turnId = null;
+                    try {
+                        const turnContainer = resolveTurnContainer(container);
+                        if (turnContainer && turnContainer.id && !turnContainer.id.startsWith('toc-')) {
+                            turnId = turnContainer.id;
+                        }
+                        // Both live UIs keep the prompt and answer in the same turn wrapper.
+                        let modelResp = turnContainer
+                            ? turnContainer.querySelector('[data-test-id="model-response"], [data-testid="model-response"], model-response')
+                            : null;
+                        if (!modelResp && turnContainer) {
+                            let next = turnContainer.nextElementSibling;
+                            while (next) {
+                                if (next.querySelector && next.querySelector(gemSel.userMessage || "[data-test-id='user-query'], [data-testid='user-query'], user-query, .user-message, .query")) break;
+                                const mr = (next.matches && next.matches('[data-test-id="model-response"], [data-testid="model-response"], model-response'))
+                                    ? next
+                                    : (next.querySelector && next.querySelector('[data-test-id="model-response"], [data-testid="model-response"], model-response, .model-response-text'));
+                                if (mr) { modelResp = mr; break; }
+                                next = next.nextElementSibling;
+                            }
+                        }
+                        if (modelResp) {
+                            if (!turnId) {
+                                const responseIdEl = modelResp.querySelector('[data-model-response-turn-id]');
+                                const responseId = responseIdEl && responseIdEl.getAttribute('data-model-response-turn-id');
+                                if (responseId) {
+                                    turnId = responseId.replace(/^r_/, '');
+                                } else {
+                                    const mcWithId = modelResp.querySelector('[id^="model-response-message-content"]');
+                                    if (mcWithId && mcWithId.id) {
+                                        turnId = mcWithId.id.replace(/^model-response-message-content/, '');
+                                    }
+                                }
+                            }
+                            answer = extractModelAnswer(modelResp);
+                            answerElement = answer ? (modelResp.querySelector('[data-inline-copy-host], message-content, .model-response-text') || modelResp) : null;
+                        }
+                    } catch (e) { /* silently ignore */ }
+
+                    results.push({
+                        id: turnId ? `gem-${turnId}` : null,
+                        turnId,
+                        text,
+                        element: container,
+                        answer,
+                        answerElement,
+                        offsetTop: container.offsetTop,
+                    });
+                });
+                return results;
+            }
+
+            // Legacy fallback when only standalone .query-text-line nodes exist
+            const lineNodes = Array.from(document.querySelectorAll('.query-text-line'));
+            for (let i = 0; i < lineNodes.length; i++) {
+                const el = lineNodes[i];
+                const prev = el.previousElementSibling;
+                if (prev && prev.parentElement === el.parentElement && prev.classList.contains('query-text-line')) continue;
+                const parts = [this._normText(el)];
+                let j = i + 1;
+                while (j < lineNodes.length && lineNodes[j].classList && lineNodes[j].classList.contains('query-text-line') && lineNodes[j].parentElement === el.parentElement) {
+                    parts.push(this._normText(lineNodes[j]));
+                    j++;
+                }
+                i = j - 1;
+                const text = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() || '[Attachment]';
+                const lower = text.toLowerCase();
+                if (lower.startsWith('hello,')) continue;
+                if (lower !== '[attachment]') {
+                    if (seen.has(lower)) continue;
+                    seen.add(lower);
+                }
+                results.push({ text, element: el, answer: '', answerElement: null, offsetTop: el.offsetTop });
+            }
+            return results;
+        } catch (e) {
+            return [];
+        }
+    },
+    /**
+     * Extract clean Claude queries + aligned answers from mounted transcript rows
+     * (`[data-testid="transcript-row"]` inside `[data-rocksteady-sizer]`).
+     * Excludes `h3.sr-only`, `[data-cds="TurnStatus"]` (thinking / file reads),
+     * and `[data-cds="MessageActions"]`.
+     */
+    extractClaudeQueries() {
+        try {
+            const claudeSel = (window.TOC && window.TOC.SELECTORS && window.TOC.SELECTORS.claude) || {};
+            const rows = Array.from(document.querySelectorAll('[data-testid="transcript-row"], [data-transcript-row="true"]'));
+            const USER_SKIP = 'h3.sr-only, [data-find-omitted=""]';
+            const ASST_SKIP = 'h3.sr-only, [data-find-omitted=""], [data-cds="TurnStatus"], [data-cds="MessageActions"], [data-cds="RelativeTime"], [data-testid="code-block-copy"], button';
+            const ATTACH_SEL = '[data-testid="file-thumbnail"], [data-testid*="file"], [data-testid*="attach"], img';
+
+            const extractAsstText = (asstEl) => {
+                if (!asstEl) return '';
+                const proseNodes = Array.from(asstEl.querySelectorAll('[data-cds="Prose"], .font-claude-response-body, .standard-markdown'));
+                const topProse = proseNodes.filter((n) => !proseNodes.some((o) => o !== n && o.contains(n)));
+                if (topProse.length > 0) {
+                    const t = topProse.map((n) => this._normText(n, ASST_SKIP)).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                    if (t) return t;
+                }
+                return this._normText(asstEl, ASST_SKIP);
+            };
+
+            const turnAttrId = (el) => {
+                if (!el) return null;
+                return el.getAttribute('data-turn-key') || el.getAttribute('data-of') || null;
+            };
+
+            if (rows.length > 0) {
+                const results = [];
+                const seenKeys = new Set();
+
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    const article = row.matches('[data-perf-row]') ? row : row.querySelector('[data-perf-row]');
+                    const roleAttr = article && article.getAttribute('data-perf-row');
+                    const userMsgEl = row.querySelector('[data-testid="user-message"]');
+                    const userCdsEl = row.querySelector('[data-cds="UserMessage"]');
+                    const hasAttachment = !!row.querySelector(ATTACH_SEL);
+                    const isHuman = roleAttr === 'human' || !!userMsgEl || !!userCdsEl;
+                    if (!isHuman || (!userMsgEl && !userCdsEl && !hasAttachment)) continue;
+
+                    const text = userMsgEl
+                        ? (this._normText(userMsgEl, USER_SKIP) || '[Attachment]')
+                        : (userCdsEl ? (this._normText(userCdsEl, USER_SKIP) || '[Attachment]') : '[Attachment]');
+
+                    const idxAttr = row.getAttribute('data-index') || row.getAttribute('data-rs-index');
+                    const posAttr = article && article.getAttribute('data-message-position');
+                    const turnNumber = idxAttr !== null && idxAttr !== undefined && idxAttr !== ''
+                        ? parseInt(idxAttr, 10)
+                        : (posAttr ? parseInt(posAttr, 10) - 1 : null);
+                    const turnId = turnAttrId(userCdsEl) || turnAttrId(article) || turnAttrId(row);
+                    const offsetTop = row.offsetTop;
+                    const dedupKey = turnId || `${text.slice(0, 100)}#${i}`;
+                    if (seenKeys.has(dedupKey)) continue;
+                    seenKeys.add(dedupKey);
+
+                    // Paired assistant reply sits in the immediately following [data-testid="transcript-row"]
+                    let answer = '';
+                    let answerElement = null;
+                    let answerId = null;
+                    let answerTurnNumber = null;
+                    let answerOffsetTop = null;
+                    try {
+                        let next = row.nextElementSibling;
+                        while (next) {
+                            if (next.querySelector && (next.querySelector('[data-perf-row="human"], [data-testid="user-message"], [data-cds="UserMessage"]'))) {
+                                break;
+                            }
+                            const asstEl = next.matches('[data-testid="assistant-message"], [data-cds="AssistantMessage"]')
+                                ? next
+                                : (next.querySelector && next.querySelector('[data-testid="assistant-message"], [data-cds="AssistantMessage"], [data-testid="ai-message"], .font-claude-response'));
+                            if (asstEl) {
+                                const asstText = extractAsstText(asstEl);
+                                if (asstText) {
+                                    answerElement = asstEl;
+                                    answer = asstText;
+                                    const asstArticle = next.querySelector('[data-perf-row="assistant"]');
+                                    answerId = turnAttrId(asstEl) || turnAttrId(asstArticle) || (turnId ? `${turnId}-reply` : null);
+                                    const aIdx = next.getAttribute('data-index') || next.getAttribute('data-rs-index');
+                                    answerTurnNumber = (aIdx !== null && aIdx !== undefined && aIdx !== '')
+                                        ? parseInt(aIdx, 10)
+                                        : (turnNumber !== null ? turnNumber + 1 : null);
+                                    answerOffsetTop = next.offsetTop;
+                                    break;
+                                }
+                            }
+                            next = next.nextElementSibling;
+                        }
+                    } catch (e) { /* silently ignore */ }
+
+                    results.push({
+                        id: turnId,
+                        turnId,
+                        turnNumber,
+                        text,
+                        element: userMsgEl || userCdsEl || row,
+                        answer,
+                        answerElement,
+                        answerId,
+                        answerTurnNumber,
+                        offsetTop,
+                        answerOffsetTop,
+                    });
+                }
+                return results;
+            }
+
+            // Fallback for older Claude DOM layouts (scoped to main/transcript-list; never matches composer pills)
+            const root = document.querySelector('[data-testid="transcript-list"], main, [role="main"]') || document;
+            const legacySelectors = (claudeSel.userMessage || '[data-testid="user-message"], .human-message').split(',').map((s) => s.trim()).filter(Boolean);
+            const results = [];
+            for (const sel of legacySelectors) {
+                const els = Array.from(root.querySelectorAll(sel));
+                if (els.length === 0) continue;
+                for (let i = 0; i < els.length; i++) {
+                    const el = els[i];
+                    const text = this._normText(el, USER_SKIP) || '[Attachment]';
+                    results.push({
+                        id: turnAttrId(el),
+                        turnId: turnAttrId(el),
+                        turnNumber: i * 2,
+                        text,
+                        element: el,
+                        answer: '',
+                        answerElement: null,
+                        answerId: null,
+                        offsetTop: el.offsetTop,
+                    });
+                }
+                if (results.length > 0) return results;
+            }
+            return [];
+        } catch (e) {
+            return [];
+        }
+    },
+    /**
      * The ACTIVE thread scroller.
      *
      * ChatGPT keeps the OUTGOING thread mounted (hidden, clientHeight 0) while
@@ -251,14 +688,18 @@ window.TOC.ConversationIdentity = (function () {
 
     function extractConversationId(url) {
         url = url || location.href;
-        // /c/{id} or /share/{id}
+        // ChatGPT / Grok (/c/{id}), ChatGPT share (/share/{id}), Gemini (/app/{id}), Claude (/chat/{id})
         try {
-            let m = url.match(/\/c\/([a-f0-9-]+)/);
+            let m = url.match(/\/c\/([a-f0-9-]+)/i);
             if (m) return m[1];
-            m = url.match(/\/share\/([a-f0-9-]+)/);
+            m = url.match(/\/share\/([a-f0-9-]+)/i);
+            if (m) return m[1];
+            m = url.match(/\/app\/([a-f0-9]{8,})/i);
+            if (m) return m[1];
+            m = url.match(/\/chat\/([a-f0-9-]+)/i);
             if (m) return m[1];
         } catch (e) { /* fall through to null */ }
-        // No id in the URL (brand-new chat, /gpts, settings, …) → return null and
+        // No id in the URL (brand-new chat, /gpts, settings, /app, …) → return null and
         // let callers key the store on location.href.
         //
         // Do NOT fall back to the DOM. During an SPA swap the OUTGOING thread is
@@ -1065,19 +1506,40 @@ window.TOC.StoreManager = (function () {
     function isCacheableConversation(convId) {
         try {
             if (!convId) return false;
-            // Persistent caching is ChatGPT-only for v1 (/c/<id> and /share/<id>)
+            // Persistent caching covers ChatGPT (/c/<id>, /share/<id>), Grok (/c/<id>), and Claude (/chat/<id>)
             const host = (location && location.host) || '';
-            if (host.indexOf('chatgpt.com') === -1) return false;
             const url = (location && location.href) || '';
-            if (url.indexOf('/c/') === -1 && url.indexOf('/share/') === -1) return false;
-            return true;
+            if (host.indexOf('chatgpt.com') !== -1) {
+                return url.indexOf('/c/') !== -1 || url.indexOf('/share/') !== -1;
+            }
+            if (host.indexOf('grok.com') !== -1) {
+                return /\/c\/[a-f0-9-]+/i.test(url);
+            }
+            if (host.indexOf('claude.ai') !== -1) {
+                return /\/chat\/[a-f0-9-]+/i.test(url);
+            }
+            return false;
         } catch (e) {
             return false;
         }
     }
 
-    function recordKey(convId) {
-        return PREFIX + convId;
+    function cacheEntryId(convId) {
+        if (!convId) return '';
+        try {
+            const host = (location && location.host) || '';
+            if (host.indexOf('grok.com') !== -1 && convId.indexOf('grok:') !== 0) {
+                return `grok:${convId}`;
+            }
+            if (host.indexOf('claude.ai') !== -1 && convId.indexOf('claude:') !== 0) {
+                return `claude:${convId}`;
+            }
+        } catch (e) { /* ignore */ }
+        return convId;
+    }
+
+    function recordKey(entryId) {
+        return PREFIX + entryId;
     }
 
     function toSnapshot(storeOrSnapshot, isFullyScanned) {
@@ -1162,15 +1624,16 @@ window.TOC.StoreManager = (function () {
             if (!isCacheableConversation(convId)) return null;
             const adapter = safeStorage();
             if (!adapter) return null;
-            const items = await adapter.get([recordKey(convId), INDEX_KEY]);
-            const record = items && items[recordKey(convId)];
+            const storageKey = recordKey(cacheEntryId(convId));
+            const items = await adapter.get([storageKey, INDEX_KEY]);
+            const record = items && items[storageKey];
             if (!record || record.schemaVersion !== 2) return null;
             if (record.convId !== convId) return null;
             if (!Array.isArray(record.messages)) return null;
             // Touch LRU on valid hit (fire-and-forget ordering: await to keep index consistent)
             try {
                 const index = (items && items[INDEX_KEY]) || {};
-                index[convId] = Date.now();
+                index[cacheEntryId(convId)] = Date.now();
                 await adapter.set({ [INDEX_KEY]: index });
             } catch (e) { /* non-fatal */ }
             return record;
@@ -1200,12 +1663,14 @@ window.TOC.StoreManager = (function () {
                 const clearedAt = clearedItems && clearedItems[CLEARED_KEY];
                 if (clearedAt && saveStart < clearedAt) return { skipped: 'cleared' };
             } catch (e) { /* proceed */ }
+            const entryId = cacheEntryId(convId);
+            const storageKey = recordKey(entryId);
             // Provisional saves must never downgrade an existing full snapshot,
             // but new live data (new prompts, longer text) is merged into the
             // full snapshot so it persists instead of disappearing on reload.
             try {
-                const existing = await adapter.get([recordKey(convId)]);
-                const rec = existing && existing[recordKey(convId)];
+                const existing = await adapter.get([storageKey]);
+                const rec = existing && existing[storageKey];
                 if (!full && rec && rec.isFullyScanned) {
                     const merged = mergeIntoFull(rec, snapshot);
                     if (merged) {
@@ -1223,11 +1688,11 @@ window.TOC.StoreManager = (function () {
                             messages: merged,
                             savedAt: Date.now(),
                         };
-                        await adapter.set({ [recordKey(convId)]: record });
-                        await touchLru(adapter, convId);
+                        await adapter.set({ [storageKey]: record });
+                        await touchLru(adapter, entryId);
                         return { saved: true, full: true, merged: true };
                     }
-                    await touchLru(adapter, convId);
+                    await touchLru(adapter, entryId);
                     return { skipped: 'full-preserved' };
                 }
             } catch (e) {
@@ -1247,12 +1712,12 @@ window.TOC.StoreManager = (function () {
             // Stale-generation check immediately before writing (C3/C7 must not
             // persist Chat A after navigating to Chat B)
             if (session && !isSessionCurrent(session)) return { skipped: 'stale-generation' };
-            await adapter.set({ [recordKey(convId)]: record });
+            await adapter.set({ [storageKey]: record });
             // Update LRU + evict over MAX_CHATS
             try {
                 const idxItems = await adapter.get(INDEX_KEY);
                 const index = (idxItems && idxItems[INDEX_KEY]) || {};
-                index[convId] = Date.now();
+                index[entryId] = Date.now();
                 const entries = Object.entries(index).sort((a, b) => a[1] - b[1]);
                 if (entries.length > MAX_CHATS) {
                     const evict = entries.slice(0, entries.length - MAX_CHATS);
@@ -1299,15 +1764,19 @@ window.TOC.StoreManager = (function () {
                     }
                     const curLen = (cur.text || '').length;
                     const incLen = (inc.text || '').length;
-                    if (incLen > curLen || (cur.isTruncated && !inc.isTruncated && incLen >= curLen)) {
-                        cur.text = inc.text;
-                        cur.isTruncated = !!inc.isTruncated;
+                    const curAnsLen = (cur.answerText || '').length;
+                    const incAnsLen = (inc.answerText || '').length;
+                    if (incLen > curLen || incAnsLen > curAnsLen || (cur.isTruncated && !inc.isTruncated && incLen >= curLen)) {
+                        if (incLen >= curLen) {
+                            cur.text = inc.text;
+                            cur.isTruncated = !!inc.isTruncated;
+                        }
                         if (inc.offsetTop !== null && inc.offsetTop !== undefined) cur.offsetTop = inc.offsetTop;
                         if (inc.turnNumber !== null && inc.turnNumber !== undefined) cur.turnNumber = inc.turnNumber;
                         if (inc.turnId) cur.turnId = inc.turnId;
                         if (inc.messageId) cur.messageId = inc.messageId;
                         if (inc.source) cur.source = inc.source;
-                        if (inc.answerText) cur.answerText = inc.answerText;
+                        if (incAnsLen > curAnsLen) cur.answerText = inc.answerText;
                         if (inc.createTime) cur.createTime = inc.createTime;
                         changed = true;
                     }

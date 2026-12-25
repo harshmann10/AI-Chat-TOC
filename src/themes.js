@@ -44,7 +44,6 @@ const THEMES = {
 const DEFAULT_THEMES = {
     chatgpt: "emerald",
     gemini: "sapphire",
-    perplexity: "teal",
     claude: "sunset",
     grok: "slate"
 };
@@ -56,10 +55,11 @@ const DEFAULT_SETTINGS = {
     // compactMode was REMOVED in v2.0.0 (feature retired): stale stored
     // `compactMode` keys are simply ignored because SETTINGS_KEYS is derived
     // from this object.
-    stickyEnabled: false,       // v2.0.0: master toggle for Sticky/Docked Mode (OFF by default)
+    stickyEnabled: true,        // master toggle for Sticky/Docked Mode button visibility (ON by default; starts floating)
     preferredDockSide: "right", // v2.0.0: remembered dock side ("right" | "left")
     dockedSide: "",             // v2.0.0: "" = floating, "right" | "left" = currently pinned
-    cacheEnabled: true // v1.9.0: persistent TOC cache (ChatGPT /c/<id> + /share/<id>)
+    dockCollapsed: false,       // v2.1.0: remembered docked drawer hidden state across chats/sites
+    cacheEnabled: true // v1.9.0+: persistent TOC cache (ChatGPT /c/ & /share/, Grok /c/, Claude /chat/)
 };
 
 // Only these keys may be treated as user settings. chrome.storage.local is shared
@@ -160,7 +160,29 @@ function resolveThemeColors(themeId, isDark) {
     };
 }
 
+function tocT(key, substitutions, fallback) {
+    try {
+        const api = (typeof chrome !== 'undefined' && chrome.i18n && chrome.i18n.getMessage)
+            ? chrome.i18n
+            : (typeof browser !== 'undefined' && browser.i18n && browser.i18n.getMessage)
+                ? browser.i18n
+                : null;
+        if (api) {
+            const subs = substitutions === undefined || substitutions === null
+                ? undefined
+                : (Array.isArray(substitutions) ? substitutions.map(String) : String(substitutions));
+            const msg = api.getMessage(key, subs);
+            if (msg) return msg;
+        }
+    } catch (e) { /* fallback */ }
+    return fallback !== undefined ? fallback : key;
+}
+
+if (typeof window !== 'undefined') {
+    window.tocT = tocT;
+}
+
 // Make it available to content script and popup
 if (typeof module !== 'undefined') {
-    module.exports = { THEMES, DEFAULT_THEMES, DEFAULT_SETTINGS, SETTINGS_KEYS, normalizeThemeHex, isLightColor, resolveThemeColors };
+    module.exports = { THEMES, DEFAULT_THEMES, DEFAULT_SETTINGS, SETTINGS_KEYS, normalizeThemeHex, isLightColor, resolveThemeColors, tocT };
 }

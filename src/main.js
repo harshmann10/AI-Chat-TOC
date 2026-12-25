@@ -321,10 +321,10 @@ const SITES = {
         platformKey: "gemini",
         storageKey: "gemini-toc-position",
         selectors: {
-            userMessage: ".query-text-line, .user-message, .query, user-query",
-            sendButton: '[data-testid="submit-button"], button[type="submit"]',
-            promptInput: "textarea, #ask-input",
-            chatContainer: "main, [role='main']",
+            userMessage: "[data-test-id='user-query'], [data-testid='user-query'], user-query, .user-message, .query",
+            sendButton: 'button[aria-label="Send message"], button[aria-label*="Send"], button.send-button, [data-testid="submit-button"], button[type="submit"]',
+            promptInput: 'rich-textarea .ql-editor[contenteditable="true"], .ql-editor[contenteditable="true"], rich-textarea textarea, textarea, [data-test-id="prompt-input"] [contenteditable="true"], [data-test-id="prompt-input"]',
+            chatContainer: '[data-test-id="chat-container"] [class*="base-ui-disable-scrollbar"], infinite-scroller.chat-history, chat-window infinite-scroller, [role="main"], main',
         },
         delays: {
             pageLoad: 1500,
@@ -337,93 +337,10 @@ const SITES = {
         lastUrl: "",
 
         getQueries: function () {
-            const containerSelector = ".user-message, .query, user-query";
-            const containers = Array.from(document.querySelectorAll(containerSelector));
-            const groups = [];
-            const geminiAiSelector = '.model-response-text, .model-response, [class*="response"]';
-
-            if (containers.length) {
-                const aiElements = Array.from(document.querySelectorAll(geminiAiSelector));
-                containers.forEach((container) => {
-                    const lineNodes = Array.from(container.querySelectorAll(".query-text-line"));
-                    let text;
-                    if (lineNodes.length) {
-                        text = lineNodes.map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
-                    } else {
-                        text = container.textContent.replace(/\s+/g, " ").trim();
-                    }
-                    if (!text) text = "[Attachment]";
-
-                    // Extract AI answer from the next sibling model response
-                    let answer = "";
-                    let answerElement = null;
-                    try {
-                        const turnContainer = container.closest('.conversation-turn, [class*="turn"]') || container.parentElement;
-                        if (turnContainer) {
-                            let next = turnContainer.nextElementSibling;
-                            while (next) {
-                                const modelResp = next.querySelector('.model-response-text, .model-response, [class*="response"]');
-                                if (modelResp) {
-                                    answerElement = modelResp;
-                                    answer = modelResp.textContent.trim();
-                                    break;
-                                }
-                                if (next.querySelector('.user-message, .query')) break;
-                                next = next.nextElementSibling;
-                            }
-                        }
-                    } catch (e) { /* silently ignore */ }
-
-                    if (!answerElement) {
-                        answerElement = TOC_PERF.findAnswerElement(container, aiElements, containers);
-                        if (answerElement) answer = answerElement.textContent.trim();
-                    }
-
-                    groups.push({ text, element: container, answer, answerElement });
-                });
-            } else {
-                const nodes = Array.from(document.querySelectorAll(this.selectors.userMessage));
-                const aiElements = Array.from(document.querySelectorAll(geminiAiSelector));
-                for (let i = 0; i < nodes.length; i++) {
-                    const el = nodes[i];
-                    const isLine = el.classList && el.classList.contains("query-text-line");
-                    let text = "";
-
-                    if (isLine) {
-                        const prev = el.previousElementSibling;
-                        if (prev && prev.parentElement === el.parentElement && prev.classList.contains("query-text-line")) {
-                            continue;
-                        }
-                        const parts = [el.textContent];
-                        let j = i + 1;
-                        while (j < nodes.length && nodes[j].classList && nodes[j].classList.contains("query-text-line") && nodes[j].parentElement === el.parentElement) {
-                            parts.push(nodes[j].textContent);
-                            j++;
-                        }
-                        i = j - 1;
-                        text = parts.join(" ").replace(/\s+/g, " ").trim();
-                    } else {
-                        text = el.textContent.replace(/\s+/g, " ").trim();
-                    }
-
-                    if (!text) text = "[Attachment]";
-
-                    let answer = "";
-                    let answerElement = TOC_PERF.findAnswerElement(el, aiElements, nodes);
-                    if (answerElement) answer = answerElement.textContent.trim();
-                    groups.push({ text, element: el, answer, answerElement });
-                }
+            if (window.TOC && window.TOC.dom && typeof window.TOC.dom.extractGeminiQueries === "function") {
+                return window.TOC.dom.extractGeminiQueries();
             }
-
-            const seen = new Set();
-            return groups.filter((g) => {
-                const lower = g.text.toLowerCase();
-                if (lower.startsWith("hello,")) return false;
-                if (lower === "[attachment]") return true;
-                if (seen.has(lower)) return false;
-                seen.add(lower);
-                return true;
-            });
+            return [];
         },
 
         setupMonitor: function (onUpdate) {
@@ -431,92 +348,6 @@ const SITES = {
                 return window.TOC.Virtual.init('gemini', onUpdate);
             } else {
                 TOC_PERF.createSharedMonitor(this, onUpdate);
-                return Promise.resolve();
-            }
-        },
-    },
-
-    // =========================================================================
-    // Perplexity Configuration
-    // =========================================================================
-    perplexity: {
-        name: "Perplexity",
-        host: "perplexity.ai",
-        platformKey: "perplexity",
-        storageKey: "perplexity-toc-position",
-        selectors: {
-            userMessage: "h1.group\\/query, div.group\\/query, .flex.flex-col.gap-1.pb-2",
-            sendButton: '[data-testid="submit-button"]',
-            promptInput: "#ask-input",
-            chatContainer: "main",
-        },
-        delays: {
-            pageLoad: 2000,
-            promptSubmission: 200,
-            chatChange: 500,
-            stateCheck: 15000,
-        },
-
-        lastQueryCount: 0,
-        lastUrl: "",
-
-        getQueries: function () {
-            let queryElements = document.querySelectorAll("h1.group\\/query, div.group\\/query, .flex.flex-col.gap-1.pb-2");
-            const perplexityAiSelector = '.prose, [class*="prose"]';
-            let aiElements = Array.from(document.querySelectorAll(perplexityAiSelector));
-
-            let queries = Array.from(queryElements)
-                .map((el) => {
-                    let text = el.textContent.trim();
-                    if (!text) text = "[Attachment]";
-                    // Extract answer from the next sibling answer block
-                    let answer = "";
-                    let answerElement = null;
-                    try {
-                        const queryBlock = el.closest('[class*="group/query"]') || el.parentElement;
-                        if (queryBlock) {
-                            let next = queryBlock.nextElementSibling;
-                            if (next) {
-                                const prose = next.querySelector('.prose, [class*="prose"]');
-                                answerElement = prose || next;
-                                answer = prose ? prose.textContent.trim() : next.textContent.trim();
-                            }
-                        }
-                    } catch (e) { /* silently ignore */ }
-
-                    if (!answerElement) {
-                        answerElement = TOC_PERF.findAnswerElement(el, aiElements, Array.from(queryElements));
-                        if (answerElement) answer = answerElement.textContent.trim();
-                    }
-
-                    return { text, element: el, answer, answerElement };
-                })
-                .filter((q) => q.text);
-
-            if (queries.length === 0) {
-                const fallbackSelector = '[class*="pb-2"] .font-sans.text-textMain';
-                queryElements = document.querySelectorAll(fallbackSelector);
-                aiElements = Array.from(document.querySelectorAll(perplexityAiSelector));
-                queries = Array.from(queryElements)
-                    .map((el) => {
-                        let answer = "";
-                        let answerElement = TOC_PERF.findAnswerElement(el, aiElements, Array.from(queryElements));
-                        if (answerElement) answer = answerElement.textContent.trim();
-                        let text = el.textContent.trim();
-                        if (!text) text = "[Attachment]";
-                        return { text, element: el, answer, answerElement };
-                    })
-                    .filter((q) => q.text);
-            }
-
-            return queries;
-        },
-
-        setupMonitor: function (onUpdate) {
-            if (window.TOC && window.TOC.Virtual) {
-                return window.TOC.Virtual.init('perplexity', onUpdate);
-            } else {
-                TOC_PERF.createSharedMonitor(this, onUpdate, { minQueries: 2 });
                 return Promise.resolve();
             }
         },
@@ -531,10 +362,10 @@ const SITES = {
         platformKey: "claude",
         storageKey: "claude-toc-position",
         selectors: {
-            userMessage: '[data-testid="user-message"], .human-message, [class*="human"], [class*="font-user-message"], .flex-wrap.justify-end',
-            sendButton: '[data-testid="send-button"], button[type="submit"]',
-            promptInput: '[contenteditable="true"], textarea',
-            chatContainer: '[data-testid="conversation-turn-list"], main',
+            userMessage: '[data-testid="transcript-row"] [data-testid="user-message"], [data-testid="transcript-row"] [data-perf-row="human"], [data-cds="UserMessage"], [data-testid="user-message"], .human-message, [class*="font-user-message"]',
+            sendButton: '[data-testid="chat-input-send"], button[aria-label="Send message"], [data-testid="send-button"], button[type="submit"]',
+            promptInput: '[data-testid="chat-input"], [contenteditable="true"], textarea',
+            chatContainer: '[data-testid="transcript-list"], [data-testid="pane-scroller"], [data-testid="conversation-turn-list"], main',
         },
         delays: {
             pageLoad: 2000,
@@ -547,100 +378,19 @@ const SITES = {
         lastUrl: "",
 
         getQueries: function () {
-            const queries = [];
-
-            // Primary approach: walk each user turn via .mb-1.mt-6.group wrappers.
-            // This covers BOTH text messages and attachment-only messages in one pass.
-            const turnWrappers = Array.from(document.querySelectorAll('.mb-1.mt-6.group'));
-
-            if (turnWrappers.length > 0) {
-                const aiSelector = '.font-claude-response, .font-claude-response-body, [data-testid="ai-message"]';
-
-                for (const turn of turnWrappers) {
-                    const userMsgEl = turn.querySelector('[data-testid="user-message"]');
-                    const hasAttachment = !!turn.querySelector('[data-testid="file-thumbnail"]');
-
-                    // Skip turns that are neither a text message nor an attachment
-                    if (!userMsgEl && !hasAttachment) continue;
-
-                    let text = userMsgEl ? userMsgEl.textContent.trim() : "";
-                    if (!text) text = "[Attachment]";
-
-                    // The scroll target: prefer the text element, fall back to attachment container
-                    const element = userMsgEl || turn.querySelector('.flex-wrap.justify-end') || turn;
-
-                    // Navigate up: .mb-1.mt-6.group -> contents -> top-level turn div
-                    // nextElementSibling of the top-level turn div is the AI response div
-                    let answer = "";
-                    let answerElement = null;
-                    try {
-                        const topLevelTurn = turn.parentElement?.parentElement;
-                        const aiTurn = topLevelTurn?.nextElementSibling;
-                        if (aiTurn) {
-                            answerElement = aiTurn.querySelector(aiSelector);
-                            if (answerElement) answer = answerElement.textContent.trim();
-                        }
-                    } catch (e) { /* silently ignore */ }
-
-                    // Fallback: use findAnswerElement
-                    if (!answerElement) {
-                        const allAi = Array.from(document.querySelectorAll(aiSelector));
-                        const allUserEls = turnWrappers.map(t => t.querySelector('[data-testid="user-message"]') || t.querySelector('.flex-wrap.justify-end') || t).filter(Boolean);
-                        answerElement = TOC_PERF.findAnswerElement(element, allAi, allUserEls);
-                        if (answerElement) answer = answerElement.textContent.trim();
-                    }
-
-                    queries.push({ text, element, answer, answerElement });
-                }
-
-                if (queries.length > 0) {
-                    const seen = new Set();
-                    return queries.filter((q) => {
-                        const key = q.text.substring(0, 100);
-                        if (key === "[Attachment]") return true;
-                        if (seen.has(key)) return false;
-                        seen.add(key);
-                        return true;
-                    });
-                }
-            }
-
-            // Fallback for older/different Claude layouts: try selectors in order
-            const fallbackSelectors = [
-                '[data-testid="user-message"]',
-                '.human-message',
-                '[class*="font-user-message"]',
-                '.flex-wrap.justify-end',
-            ];
-            const claudeAiSelector = '[data-testid="ai-message"], .font-claude-response, .font-claude-response-body, .font-claude-message';
-            const aiElements = Array.from(document.querySelectorAll(claudeAiSelector));
-
-            for (const selector of fallbackSelectors) {
-                const elements = document.querySelectorAll(selector);
-                if (elements.length > 0) {
-                    const elementsArr = Array.from(elements);
-                    const fallbackQueries = elementsArr.map((el) => {
-                        let text = el.textContent.trim();
-                        if (!text) text = "[Attachment]";
-                        let answer = "";
-                        let answerElement = TOC_PERF.findAnswerElement(el, aiElements, elementsArr);
-                        if (answerElement) answer = answerElement.textContent.trim();
-                        return { text, element: el, answer, answerElement };
-                    }).filter((q) => q.text && q.text.length > 0);
-
-                    if (fallbackQueries.length > 0) {
-                        const seen = new Set();
-                        return fallbackQueries.filter((q) => {
-                            const key = q.text.substring(0, 100);
-                            if (key === "[Attachment]") return true;
-                            if (seen.has(key)) return false;
-                            seen.add(key);
-                            return true;
-                        });
+            try {
+                if (window.TOC && window.TOC.StoreManager) {
+                    const store = window.TOC.StoreManager.getStore();
+                    if (store && store.size() > 0) {
+                        const legacy = store.toLegacyQueries();
+                        if (legacy.length > 0) return legacy;
                     }
                 }
-            }
+            } catch (e) { /* fallback to DOM */ }
 
+            if (window.TOC && window.TOC.dom && typeof window.TOC.dom.extractClaudeQueries === "function") {
+                return window.TOC.dom.extractClaudeQueries();
+            }
             return [];
         },
 
@@ -664,10 +414,10 @@ const SITES = {
         platformKey: "grok",
         storageKey: "grok-toc-position",
         selectors: {
-            userMessage: ".message-bubble.bg-surface-l1, .user-message, [data-testid='user-message'], .message-user",
-            sendButton: "button[aria-label='Submit'], [data-testid='send-button']",
-            promptInput: "div.tiptap.ProseMirror, textarea[aria-label='Ask Grok anything'], textarea, [contenteditable='true']",
-            chatContainer: "main",
+            userMessage: "[data-testid='user-message'], [data-user-message-row], .message-bubble.bg-surface-l1, .user-message, .message-user",
+            sendButton: "button[aria-label='Submit'], button[aria-label='Send'], button[type='submit'], [data-testid='send-button']",
+            promptInput: "div.tiptap.ProseMirror[data-query-bar-editor], div.tiptap.ProseMirror, [contenteditable='true'], textarea",
+            chatContainer: "[data-testid='chat-transcript-scroller'], #grok-content-area, [role='main'], main",
         },
         delays: {
             pageLoad: 2500,
@@ -680,61 +430,20 @@ const SITES = {
         lastUrl: "",
 
         getQueries: function () {
-            const possibleSelectors = this.selectors.userMessage.split(",").map(s => s.trim());
-            let queries = [];
-            const grokAiSelector = '.message-bubble:not(.bg-surface-l1), [class*="assistant"]';
-            const aiElements = Array.from(document.querySelectorAll(grokAiSelector));
-
-            for (const selector of possibleSelectors) {
-                const elements = document.querySelectorAll(selector);
-                if (elements.length > 0) {
-                    const elementsArr = Array.from(elements);
-                    queries = elementsArr
-                        .map((el) => {
-                            let text = el.textContent.trim();
-                            if (!text) text = "[Attachment]";
-                            // Extract AI answer: find the next non-user message sibling
-                            let answer = "";
-                            let answerElement = null;
-                            try {
-                                const msgContainer = el.closest('[class*="message"], [class*="bubble"]') || el.parentElement;
-                                if (msgContainer) {
-                                    let next = msgContainer.nextElementSibling;
-                                    while (next) {
-                                        // Skip if it's another user message
-                                        const isUser = next.classList.contains('bg-surface-l1') || next.querySelector('.bg-surface-l1');
-                                        if (isUser) break;
-                                        const responseText = next.textContent.trim();
-                                        if (responseText) {
-                                            answerElement = next;
-                                            answer = responseText;
-                                            break;
-                                        }
-                                        next = next.nextElementSibling;
-                                    }
-                                }
-                            } catch (e) { /* silently ignore */ }
-
-                            if (!answerElement) {
-                                answerElement = TOC_PERF.findAnswerElement(el, aiElements, elementsArr);
-                                if (answerElement) answer = answerElement.textContent.trim();
-                            }
-
-                            return { text, element: el, answer, answerElement };
-                        })
-                        .filter((q) => q.text && q.text.length > 0);
-                    if (queries.length > 0) break;
+            try {
+                if (window.TOC && window.TOC.StoreManager) {
+                    const store = window.TOC.StoreManager.getStore();
+                    if (store && store.size() > 0) {
+                        const legacy = store.toLegacyQueries();
+                        if (legacy.length > 0) return legacy;
+                    }
                 }
-            }
+            } catch (e) { /* fallback to DOM */ }
 
-            const seen = new Set();
-            return queries.filter((q) => {
-                const key = q.text.substring(0, 100);
-                if (key === "[Attachment]") return true;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-            });
+            if (window.TOC && window.TOC.dom && typeof window.TOC.dom.extractGrokQueries === "function") {
+                return window.TOC.dom.extractGrokQueries();
+            }
+            return [];
         },
 
         setupMonitor: function (onUpdate) {
@@ -847,19 +556,18 @@ const SITES = {
                     if (newId && newId === lastRoutedConvId) return;
                     lastRoutedConvId = newId;
                     console.log(`[TOC Router] URL changed to ${newUrl}, re-initializing`);
-                    // Drop the previous chat's rows IMMEDIATELY. Re-init below
-                    // repopulates from cache/DOM (usually within a frame), but
-                    // without this the panel keeps showing chat A's items while
-                    // chat B mounts — and keeps them forever if chat B is empty.
+                    // Drop the previous chat's panel/rows IMMEDIATELY so an empty TOC
+                    // shell never lingers over a New Chat composer (e.g. Gemini /app).
                     try {
                         const tocEl = document.getElementById(window.TOC.CONSTANTS.IDS.TOC_CONTAINER);
-                        const list = tocEl && tocEl.querySelector("ul");
-                        if (list) list.replaceChildren();
+                        if (tocEl && tocEl.parentNode) tocEl.parentNode.removeChild(tocEl);
+                        if (ui && typeof ui.removeDockTab === "function") {
+                            ui.removeDockTab();
+                            ui._activeTocIdx = -1;
+                        }
                         if (ui && ui.searchManager && typeof ui.searchManager.setListItems === "function") {
                             ui.searchManager.setListItems([]);
                         }
-                        const countEl = tocEl && tocEl.querySelector(".toc-count");
-                        if (countEl) countEl.textContent = "";
                         if (ui && typeof ui.clearUnseen === "function") {
                             ui.clearUnseen();
                         }

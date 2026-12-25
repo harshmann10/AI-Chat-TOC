@@ -3,6 +3,18 @@
  */
 document.addEventListener('DOMContentLoaded', async () => {
 
+    // ── i18n helper + static DOM hydration ───────────────────────
+    const t = (key, subs, fallback) => (typeof window.tocT === 'function' ? window.tocT(key, subs, fallback) : (fallback !== undefined ? fallback : key));
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.dataset.i18n, undefined, el.textContent);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        el.title = t(el.dataset.i18nTitle, undefined, el.title);
+    });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+        el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel, undefined, el.getAttribute('aria-label') || ''));
+    });
+
     // ── Storage helper (MV2 / MV3 compat) ────────────────────────
     const storageAPI = (typeof chrome !== 'undefined' && chrome.storage)
         ? chrome.storage.local
@@ -116,7 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const headerRight = document.querySelector('.header-right');
     let savedToastTimer = null;
 
-    function showSavedToast(text = 'Saved') {
+    function showSavedToast(text = t('popupSaved', undefined, 'Saved')) {
         if (!savedToast) return;
         const span = savedToast.querySelector('span');
         if (span) span.textContent = text;
@@ -130,7 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function saveKeys(updates) {
-        showSavedToast('Saved');
+        showSavedToast(t('popupSaved', undefined, 'Saved'));
         try {
             const adapter = safeAdapter();
             if (adapter) {
@@ -152,10 +164,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await loadSettings();
 
-    // ── Sticky / Docked Mode (v2.0.0) ────────────────────────────
-    // Master toggle (stickyEnabled, OFF by default) reveals Left/Right side
-    // selector in popup AND shows #toc-dock-btn in the TOC header. Toggling ON
-    // immediately pins to preferredDockSide; unpinning from the page header
+    // ── Sticky / Docked Mode ──────────────────────────────────────
+    // Master toggle (stickyEnabled, ON by default) shows #toc-dock-btn in the
+    // TOC header and reveals the Left/Right side selector in popup. Starts
+    // floating (dockedSide: "") until pinned; unpinning from the page header
     // clears dockedSide while keeping stickyEnabled true for 1-click re-pin.
     const stickyToggle = document.getElementById('toggle-sticky-enabled');
     const dockSideRow = document.getElementById('dock-side-row');
@@ -235,6 +247,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
+    // Live OS appearance change listener for "system" mode
+    const osDarkQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (osDarkQuery) {
+        const onOsThemeChange = () => {
+            if (settings.themeMode === 'system' || !settings.themeMode) {
+                refreshModeUI();
+                renderThemePicker();
+            }
+        };
+        if (typeof osDarkQuery.addEventListener === 'function') {
+            osDarkQuery.addEventListener('change', onOsThemeChange);
+        } else if (typeof osDarkQuery.addListener === 'function') {
+            osDarkQuery.addListener(onOsThemeChange);
+        }
+    }
+
     // ── Show Answers toggle ──────────────────────────────────────
     const showAnswersToggle = document.getElementById('toggle-show-answers');
 
@@ -296,18 +324,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (cacheBadge) {
                 if (count > 0) {
-                    cacheBadge.textContent = `${count} chat${count === 1 ? '' : 's'}${approxKb > 0 ? ` • ${approxKb} KB` : ''}`;
+                    cacheBadge.textContent = approxKb > 0
+                        ? t('cacheBadgeChatsSize', [count, approxKb], `${count} chats • ${approxKb} KB`)
+                        : t('cacheBadgeChats', count, `${count} chat${count === 1 ? '' : 's'}`);
                     cacheBadge.classList.add('has-items');
                 } else {
-                    cacheBadge.textContent = 'Empty';
+                    cacheBadge.textContent = t('cacheBadgeEmpty', undefined, 'Empty');
                     cacheBadge.classList.remove('has-items');
                 }
             }
 
             if (cacheStatus) {
                 cacheStatus.textContent = count > 0
-                    ? `${count} cached chat outline${count === 1 ? '' : 's'} stored locally`
-                    : 'Stored chat outlines for instant load';
+                    ? t('cacheStatusCount', count, `${count} cached chat outline${count === 1 ? '' : 's'} stored locally`)
+                    : t('cacheStatusEmpty', undefined, 'Stored chat outlines for instant load');
             }
 
             if (clearCacheBtn && !clearCacheBtn.classList.contains('cleared') && !clearCacheBtn.classList.contains('clearing')) {
@@ -317,11 +347,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (clearCacheBtn) {
+        const setClearBtnState = (isCleared, labelText) => {
+            const btnText = clearCacheBtn.querySelector('.btn-text');
+            if (btnText) btnText.textContent = labelText;
+            const icon = clearCacheBtn.querySelector('svg.cache-icon');
+            if (!icon) return;
+            while (icon.firstChild) icon.removeChild(icon.firstChild);
+            const ns = 'http://www.w3.org/2000/svg';
+            if (isCleared) {
+                icon.setAttribute('stroke-width', '2.5');
+                const poly = document.createElementNS(ns, 'polyline');
+                poly.setAttribute('points', '20 6 9 17 4 12');
+                icon.appendChild(poly);
+            } else {
+                icon.setAttribute('stroke-width', '2');
+                const poly = document.createElementNS(ns, 'polyline');
+                poly.setAttribute('points', '3 6 5 6 21 6');
+                const path = document.createElementNS(ns, 'path');
+                path.setAttribute('d', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
+                icon.appendChild(poly);
+                icon.appendChild(path);
+            }
+        };
+
         clearCacheBtn.addEventListener('click', async () => {
             clearCacheBtn.disabled = true;
             clearCacheBtn.classList.add('clearing');
             const btnText = clearCacheBtn.querySelector('.btn-text');
-            if (btnText) btnText.textContent = 'Clearing...';
+            if (btnText) btnText.textContent = t('clearingBtn', undefined, 'Clearing...');
 
             try {
                 let removed = 0;
@@ -330,29 +383,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 clearCacheBtn.classList.remove('clearing');
                 clearCacheBtn.classList.add('cleared');
-                clearCacheBtn.innerHTML = `
-                    <svg class="cache-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <span class="btn-text">Cleared!</span>
-                `;
+                setClearBtnState(true, t('clearedBtn', undefined, 'Cleared!'));
                 if (cacheStatus) {
-                    cacheStatus.textContent = `Cleared ${removed} cached chat${removed === 1 ? '' : 's'}`;
+                    cacheStatus.textContent = t('cacheCleared', removed, `Cleared ${removed} cached chat${removed === 1 ? '' : 's'}`);
                 }
-                showSavedToast('Cache cleared');
+                showSavedToast(t('cacheClearedToast', undefined, 'Cache cleared'));
             } catch (e) {
                 clearCacheBtn.classList.remove('clearing');
-                if (cacheStatus) cacheStatus.textContent = 'Failed to clear cache';
+                if (cacheStatus) cacheStatus.textContent = t('cacheClearFailed', undefined, 'Failed to clear cache');
             } finally {
                 setTimeout(async () => {
                     clearCacheBtn.classList.remove('cleared');
-                    clearCacheBtn.innerHTML = `
-                        <svg class="cache-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                        </svg>
-                        <span class="btn-text">Clear</span>
-                    `;
+                    setClearBtnState(false, t('clearBtn', undefined, 'Clear'));
                     await refreshCacheStats();
                 }, 1400);
             }
@@ -374,7 +416,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         { key: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com' },
         { key: 'claude', name: 'Claude', host: 'claude.ai' },
         { key: 'gemini', name: 'Gemini', host: 'gemini.google.com' },
-        { key: 'perplexity', name: 'Perplexity', host: 'perplexity.ai' },
         { key: 'grok', name: 'Grok', host: 'grok.com' }
     ];
 
@@ -418,7 +459,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const themeId = getPlatformThemeId(selectedPlatform);
         const colors = resolveThemeColors(themeId, isDark);
         const normCustom = normalizeThemeHex(themeId);
-        const label = (THEMES[themeId] && THEMES[themeId].name) || (normCustom ? 'Custom' : 'Emerald');
+        const themeNameKey = (id) => `theme${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+        const label = THEMES[themeId]
+            ? t(themeNameKey(themeId), undefined, THEMES[themeId].name)
+            : (normCustom ? t('themeCustom', undefined, 'Custom') : t('themeEmerald', undefined, 'Emerald'));
 
         document.body.style.setProperty('--p-accent', colors.accent);
         document.body.style.setProperty('--p-accent-bg', colors.accentLight);
@@ -480,7 +524,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 + (current === id ? ' active' : '')
                 + (isLightColor(c) ? ' light-swatch' : '');
             dot.style.backgroundColor = c;
-            dot.title = theme.name;
+            dot.title = t(`theme${id.charAt(0).toUpperCase()}${id.slice(1)}`, undefined, theme.name);
             dot.addEventListener('click', () => {
                 customPickerOpen = false;
                 settings.themes[selectedPlatform] = id;
@@ -497,7 +541,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         customBtn.className = 'swatch swatch-custom'
             + (customHex ? ' has-custom active' : '')
             + (customHex && isLightColor(resolvedCurrent) ? ' light-swatch' : '');
-        customBtn.title = customHex ? `Custom (${customHex.toUpperCase()})` : 'Custom color';
+        customBtn.title = customHex
+            ? t('customColorTitleHex', customHex.toUpperCase(), `Custom (${customHex.toUpperCase()})`)
+            : t('customColorTitle', undefined, 'Custom color');
         if (customHex) {
             customBtn.style.setProperty('--custom-swatch-color', resolvedCurrent);
         }
@@ -559,15 +605,31 @@ document.addEventListener('DOMContentLoaded', async () => {
             customSwatch.style.setProperty('--custom-swatch-color', resolved);
             paletteSwatchesEl.querySelectorAll('.swatch:not(.swatch-custom)').forEach(s => s.classList.remove('active'));
         }
-        if (customSaveTimer) clearTimeout(customSaveTimer);
+        if (customSaveTimer) {
+            clearTimeout(customSaveTimer);
+            customSaveTimer = null;
+        }
         if (immediate) {
             saveKey('themes', settings.themes);
         } else {
             customSaveTimer = setTimeout(() => {
+                customSaveTimer = null;
                 saveKey('themes', settings.themes);
             }, 120);
         }
     }
+
+    function flushCustomSave() {
+        if (customSaveTimer) {
+            clearTimeout(customSaveTimer);
+            customSaveTimer = null;
+            saveKey('themes', settings.themes);
+        }
+    }
+    window.addEventListener('pagehide', flushCustomSave);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushCustomSave();
+    });
 
     if (customHueSlider) {
         const onHue = (immediate) => {
@@ -616,7 +678,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 settings.themes[p.key] = activeThemeId;
             });
             saveKey('themes', settings.themes);
-            showSavedToast('Applied');
+            showSavedToast(t('popupApplied', undefined, 'Applied'));
             renderThemePicker();
         });
     }
@@ -630,7 +692,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (adapter) adapter.set(DEFAULT_SETTINGS);
             else if (storageAPI) storageAPI.set(DEFAULT_SETTINGS);
         } catch (e) { /* ignore */ }
-        showSavedToast('Defaults reset');
+        showSavedToast(t('popupDefaultsReset', undefined, 'Defaults reset'));
         refreshModeUI();
         refreshShowAnswersUI();
         refreshDockUI();

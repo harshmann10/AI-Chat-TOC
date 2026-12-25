@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=340">
-    <title>AI Chat TOC Settings</title>
+    <title data-i18n="popupTitle">AI Chat TOC Settings</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 
@@ -29,16 +29,16 @@
                         stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    <span>Saved</span>
+                    <span data-i18n="popupSaved">Saved</span>
                 </div>
                 <a href="https://github.com/sponsors/harshmann10" target="_blank" rel="noopener noreferrer"
-                    class="header-sponsor-btn" title="Sponsor on GitHub / Buy me a coffee"
-                    aria-label="Support AI Chat TOC on GitHub Sponsors">
+                    class="header-sponsor-btn" title="Sponsor on GitHub / Buy me a coffee" data-i18n-title="popupSponsorTitle"
+                    aria-label="Support AI Chat TOC on GitHub Sponsors" data-i18n-aria-label="popupSponsorAria">
                     <svg class="sponsor-heart" viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
                         <path
                             d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                     </svg>
-                    <span>Sponsor</span>
+                    <span data-i18n="popupSponsor">Sponsor</span>
                 </a>
             </div>
         </header>
@@ -53,7 +53,7 @@
                     <path
                         d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
                 </svg>
-                Appearance
+                <span data-i18n="tabAppearance">Appearance</span>
             </button>
             <button class="tab" data-tab="settings">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -62,7 +62,7 @@
                     <path
                         d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
-                Settings
+                <span data-i18n="tabSettings">Settings</span>
             </button>
         </nav>
 
@@ -71,28 +71,29 @@
             <!-- Appearance Tab -->
             <section id="appearance" class="panel active">
                 <div class="section-group">
-                    <label class="section-label">Theme Mode</label>
+                    <label class="section-label" data-i18n="themeModeLabel">Theme Mode</label>
                     <div class="mode-switcher">
                         <button class="mode-option" data-mode="light">
                             <span class="mode-icon">☀️</span>
-                            <span class="mode-text">Light</span>
+                            <span class="mode-text" data-i18n="modeLight">Light</span>
                         </button>
                         <button class="mode-option" data-mode="system">
                             <span class="mode-icon">🖥️</span>
-                            <span class="mode-text">System</span>
+                            <span class="mode-text" data-i18n="modeSystem">System</span>
                         </button>
                         <button class="mode-option" data-mode="dark">
                             <span class="mode-icon">🌙</span>
-                            <span class="mode-text">Dark</span>
+                            <span class="mode-text" data-i18n="modeDark">Dark</span>
                         </button>
                     </div>
                 </div>
 
                 <div class="section-group">
                     <div class="section-header-row">
-                        <label class="section-label">Platform Accent</label>
+                        <label class="section-label" data-i18n="platformAccentLabel">Platform Accent</label>
                         <button id="apply-theme-all" class="apply-all-btn" type="button"
-                            title="Apply this accent color to all 5 platforms">Apply to all</button>
+                            title="Apply this accent color to all 4 platforms" data-i18n="applyToAll"
+                            data-i18n-title="applyToAllTitle">Apply to all</button>
                     </div>
                     <div id="platform-pills" class="platform-pills"></div>
                     <div class="theme-palette-card">
@@ -103,18 +104,18 @@
                         <div id="palette-swatches" class="palette-swatches"></div>
                         <div class="custom-color-row" id="custom-color-row">
                             <input type="range" id="custom-hue-slider" class="custom-hue-slider" min="0" max="360"
-                                value="165" aria-label="Custom accent hue">
+                                value="165" aria-label="Custom accent hue" data-i18n-aria-label="customHueAria">
                             <input type="text" id="custom-hex-input" class="custom-hex-input" maxlength="7"
-                                placeholder="#10a37f" spellcheck="false" aria-label="Custom hex color">
+                                placeholder="#10a37f" spellcheck="false" aria-label="Custom hex color" data-i18n-aria-label="customHexAria">
                         </div>
                         <div class="theme-mini-preview" id="theme-mini-preview">
                             <div class="preview-header">
-                                <span class="preview-title">Table of Contents</span>
-                                <span class="preview-badge">Preview</span>
+                                <span class="preview-title" data-i18n="tocTitle">Table of Contents</span>
+                                <span class="preview-badge" data-i18n="previewBadge">Preview</span>
                             </div>
                             <div class="preview-row">
                                 <span class="preview-num">1</span>
-                                <span class="preview-text">How do I structure a modular API?</span>
+                                <span class="preview-text" data-i18n="previewSampleQuery">How do I structure a modular API?</span>
                             </div>
                         </div>
                     </div>
@@ -127,7 +128,7 @@
                             <polyline points="1 4 1 10 7 10" />
                             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                         </svg>
-                        Reset to Defaults
+                        <span data-i18n="resetDefaults">Reset to Defaults</span>
                     </button>
                 </div>
             </section>
@@ -137,8 +138,8 @@
                 <div class="settings-group">
                     <div class="setting-card">
                         <div class="setting-info">
-                            <span class="setting-label">Sticky / Docked Mode</span>
-                            <span class="setting-desc">Pin the panel to a screen edge &amp; show pin button in TOC</span>
+                            <span class="setting-label" data-i18n="stickyLabel">Sticky / Docked Mode</span>
+                            <span class="setting-desc" data-i18n="stickyDesc">Pin the panel to a screen edge &amp; show pin button in TOC</span>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="toggle-sticky-enabled">
@@ -155,7 +156,7 @@
                                         <rect x="4" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" opacity="0.35"/>
                                     </svg>
                                 </span>
-                                <span class="mode-text">Pin Left</span>
+                                <span class="mode-text" data-i18n="pinLeft">Pin Left</span>
                             </button>
                             <button class="mode-option dock-option" data-dock="right" type="button">
                                 <span class="mode-icon">
@@ -165,15 +166,15 @@
                                         <rect x="16" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" opacity="0.35"/>
                                     </svg>
                                 </span>
-                                <span class="mode-text">Pin Right</span>
+                                <span class="mode-text" data-i18n="pinRight">Pin Right</span>
                             </button>
                         </div>
                     </div>
 
                     <div class="setting-card">
                         <div class="setting-info">
-                            <span class="setting-label">Show answers in TOC</span>
-                            <span class="setting-desc">Display AI response previews &amp; enable deep search</span>
+                            <span class="setting-label" data-i18n="showAnswersLabel">Show answers in TOC</span>
+                            <span class="setting-desc" data-i18n="showAnswersDesc">Display AI response previews &amp; enable deep search</span>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="toggle-show-answers">
@@ -183,8 +184,8 @@
 
                     <div class="setting-card">
                         <div class="setting-info">
-                            <span class="setting-label">Cache chat Table of Contents</span>
-                            <span class="setting-desc">Render instantly from cache on reload (ChatGPT chats only)</span>
+                            <span class="setting-label" data-i18n="cacheEnabledLabel">Cache chat Table of Contents</span>
+                            <span class="setting-desc" data-i18n="cacheEnabledDesc">Render instantly from cache on reload (ChatGPT, Claude, Grok)</span>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="toggle-cache-enabled">
@@ -195,14 +196,13 @@
                     <div class="setting-card cache-setting-card">
                         <div class="setting-info">
                             <div class="setting-title-row">
-                                <span class="setting-label">TOC Cache</span>
-                                <span class="cache-badge" id="toc-cache-badge">0 chats</span>
+                                <span class="setting-label" data-i18n="cacheSectionLabel">TOC Cache</span>
+                                <span class="cache-badge" id="toc-cache-badge" data-i18n="cacheBadgeEmpty">Empty</span>
                             </div>
-                            <span class="setting-desc" id="toc-cache-status">Stored chat outlines for instant
-                                load</span>
+                            <span class="setting-desc" id="toc-cache-status" data-i18n="cacheStatusEmpty">Stored chat outlines for instant load</span>
                         </div>
                         <button id="clear-toc-cache" class="clear-cache-btn" type="button"
-                            title="Clear all locally cached chats">
+                            title="Clear all locally cached chats" data-i18n-title="clearCacheTitle">
                             <svg class="cache-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
                                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -210,7 +210,7 @@
                                     d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
                                 </path>
                             </svg>
-                            <span class="btn-text">Clear</span>
+                            <span class="btn-text" data-i18n="clearBtn">Clear</span>
                         </button>
                     </div>
 
