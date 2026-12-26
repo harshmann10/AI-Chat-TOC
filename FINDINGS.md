@@ -1,15 +1,15 @@
 # 🧪 AI Chat TOC — Findings & Handoff
 
-> **Last updated:** 2026-12-03
-> **Environment:** Windows · Microsoft Edge (browse MCP agent tabs) · ChatGPT redesigned conversation UI
-> **Extension under test:** AI Chat TOC **2.0.0** (upgraded from v1.9.3 — see [`PLAN.md`](PLAN.md))
+> **Last updated:** 2026-12-27
+> **Environment:** Windows · Firefox 162 (WebDriver BiDi) & Microsoft Edge (browse MCP) · ChatGPT, Claude, Gemini, Grok live UIs
+> **Extension under test:** AI Chat TOC **2.1.0** (unpacked `dist/firefox_test` & `dist/chrome_test`)
 
 ## Shipped history (condensed — details in git history and GitHub Releases)
 
 - **v1.9.0–1.9.1**: TOC architecture (C1–C7 strategies, C3 API-first outline as opt-in, cache, UI polish, release pipeline).
 - **v1.9.2** (2026-10-11): restored the TOC on ChatGPT's redesigned virtualized UI (new turn selectors, reverse-scroll helpers, chat-switch scoping, dead prompt-bar code removed).
 - **v1.9.3** (2026-11-09): distant-target navigation fix — ChatGPT lazy-loads older messages in ~10-turn pages only while the viewport dwells at the oldest boundary; the old jump's stuck-reversal caused the "goes up, down somewhat and just stop" symptom. Shipped the pagination hold + re-pin, far-target ratio re-pinning, giant-turn start-align, instant scan start, re-click cancel, navigation feedback. Also made the Conversation API unconditional (settings toggle removed).
-- Superseded docs: `PLAN.md` previously held the v1.9.0 research plan (`git show 528ad23:PLAN.md`); `CHANGELOG_PROGRESS.md` held the working status through v1.9.3 (`git show ef667a7:CHANGELOG_PROGRESS.md`) — both retired 2026-11-30 in favor of this file + `PLAN.md`.
+- Superseded docs: `PLAN.md` held the v1.9.0 research plan (`git show 528ad23:PLAN.md`) and v2.0.0 checklist (`git show 912933c:PLAN.md`); `CHANGELOG_PROGRESS.md` held status through v1.9.3 (`git show ef667a7:CHANGELOG_PROGRESS.md`) — all retired into git history in favor of this file.
 
 
 ---
@@ -255,7 +255,7 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
 
 ## v2.0.0 pre-implementation verification (2026-11-30, live via browse MCP) ✅
 
-> Full build plan lives in [`PLAN.md`](PLAN.md) (the current implementation checklist).
+> Archived v2.0.0 build plan: `git show 912933c:PLAN.md`.
 > This section records the discoveries behind it. All checks were READ-ONLY (no code changes).
 
 ### 1. Native `?message=<uuid>` permalink routing — VERIFIED, the v2.0.0 headline mechanism
@@ -315,7 +315,7 @@ src/test/strategies/c7-scroll-scan.js     ← uses conversation-turn + native sc
 
 ### 5. v2.0.0 Steps 1–4 implemented & verified (2026-11-30)
 
-Full results table in [`PLAN.md`](PLAN.md) § "v2.0.0 live verification results". Headlines:
+Full results table in `git show 912933c:PLAN.md` § "v2.0.0 live verification results". Headlines:
 oldest-target jump **~25 s → 2.5–3.1 s** (native `?message=` routing, all pages router-loaded),
 fast path 758–819 ms, scan start/stop + chat-switch A→B→A clean, TOC rows intact during jumps
 (conversation-id gating works). New discovery: the **router-boot swallow window** (~2 s after a
@@ -325,7 +325,7 @@ SPA load) — fixed with a one-shot re-dispatch at ~3 s + early native-phase exi
 
 Shipped in this session: Step 5 harness migration (c1 removed, c8 added), Step 6a/6b, docked
 mode, compact-mode removal, and **five late bugs found only by self-verification** (full list in
-[`PLAN.md`](PLAN.md) § "v2.0.0 late fixes"). The durable lessons:
+`git show 912933c:PLAN.md` § "v2.0.0 late fixes"). The durable lessons:
 
 - **FOUR `onUrlChange` listeners exist** (`main.js` re-init, `store.js` reset, `virtual.js` nav-generation, and `virtual.js` `C6.start()` observer reset). ALL must be gated on an actual conversation-id change AND seeded with `Identity.getCurrentId()` — an ungated or `null`-seeded listener kills in-flight native jumps or disconnects `C6`'s observer on the jump's own `?message=` href write! Also register `C6`'s listener once (not per `start()`) to avoid leaking callbacks across chat switches.
 - **Drag & dock traps caught in post-implementation review**:
@@ -336,6 +336,38 @@ mode, compact-mode removal, and **five late bugs found only by self-verification
   - `<input type="color">` inside a Chrome/Edge extension popup opens a native OS dialog that steals focus and **immediately closes the popup** before values save — replaced with an in-DOM rainbow hue slider + `#HEX` input.
   - `#toc-extension .toc-question-row:hover a::before` (ID specificity) overrode `.toc-dark .toc-question-row:hover a::before` (`color: #1a1a2e`), leaving bright/white accents (Slate dark mode) blank white on hover — fixed with luminance-derived `--toc-accent-contrast` + `#toc-extension.toc-dark` specificity.
   - In-flow header save toasts (`"Reset to defaults"`) pushed `.header-sponsor-btn` off-screen in the `340px` popup — fixed by anchoring `.header-status` as an opaque right-aligned overlay pill.
+- **Post-v2.0.0 notes (2026-12-09 / 2026-12-17)**:
+  - **Grok (`grok.com`) live audit & fix (2026-12-17)**:
+    - **Virtualization**: Grok uses a `[data-testid="chat-transcript-scroller"]` plane virtualizer (`[data-plane-row="gateway:<uuid>"]` with inline `transform: translateY(<Y>px)`). Only ~3–4 turns stay mounted at once; `<main>` does not exist (`#grok-content-area[role="main"]` is non-scrollable).
+    - **Prompt contamination**: `[data-testid="user-message"]` wraps `<h2 data-no-copy="true">You</h2>`, `<span data-bubble-text="">...</span>`, and `<div data-testid="user-message-actions">` (including `2 / 2` edit switchers). Extracting `[data-bubble-text]` (via shared `window.TOC.dom.extractGrokQueries()`) eliminates `"You"` and `"2 / 2"` without stripping legitimate `"You..."` prompts.
+    - **Answers, Navigation & Cache**: Assistant replies live in sibling `[data-plane-row]` elements containing `[data-testid="assistant-message"]` -> `[data-response-markdown="true"]` (excludes `<h2>Grok</h2>`, `[data-testid="conversation-trace-slot"]` `"Thought for..."`, footer actions, and sources). Grok is store-backed (`C6` + `C7` + `Navigator.navigateTo` offset/row-step jump with `flashTargetOverlay`) AND persistently cached (`toc_chat_grok:<convId>` namespaced under the shared 50-chat LRU in [`store.js`](src/store.js), `mergeIntoFull` also upgrading streaming `answerText`), verified live across a 9-turn chat: scan captured 9/9, reload immediately hydrated 9/9 before scrolling, and clicking unmounted Row 1 jumped & flashed cleanly.
+  - **Claude (`claude.ai`) live audit & fix (2026-12-17)**:
+    - **Redesigned `cds` / `[data-rocksteady-sizer]` virtualized DOM**: Old `.mb-1.mt-6.group`, `.font-claude-response*`, and `[data-testid="ai-message"]` selectors matched 0 elements (`ans: ""` on all turns), while `.flex-wrap.justify-end` falsely matched `"Haiku 5.5 Medium"` inside the composer on `claude.ai/new`.
+    - **Actual live contract**: `[data-testid="transcript-list"]` wraps `[data-rocksteady-sizer]`, which holds all conversation slots (mounting only visible `[data-testid="transcript-row"]` turns and rendering off-screen slots as height-sized `div` spacers). Human rows use `<article data-perf-row="human">` + `[data-cds="UserMessage"][data-turn-key="<uuid>"]` + `[data-testid="user-message"]` (`[data-testid="file-thumbnail"]` for attachments); assistant rows use `<article data-perf-row="assistant">` + `[data-testid="assistant-message"][data-cds="AssistantMessage"]` → `[data-cds="Prose"]`, while extended thinking / tool file reads use `[data-cds="TurnStatus"]` and footer actions use `[data-cds="MessageActions"]`.
+    - **Scroller & Cache**: The real scroll container is the `overflow-y: auto` scrollable parent wrapping `[data-testid="transcript-list"]` (NOT `[data-testid="pane-scroller"]` or `<main data-testid="chat-column">`). Implemented `window.TOC.dom.extractClaudeQueries()` (TreeWalker `_normText`, excluding `h3.sr-only` & `[data-cds="TurnStatus"]`/`[data-cds="MessageActions"]`), `SITES.claude` composer selectors (`[data-testid="chat-input"]` / `[data-testid="chat-input-send"]`), `C6`+`C7`+`Navigator.navigateTo` (reading live `[data-rocksteady-sizer]` child `[turnNumber]` `offsetTop`), and namespaced LRU persistence (`toc_chat_claude:<convId>`). Verified live: `claude.ai/new` clean (`hasToc: false`), 11-turn chat scanned 2→11, reload hydrated 11/11 before scrolling, unmounted Row 1 & Row 7 click-jumps + flash succeeded, and `TurnStatus` thinking/file blocks excluded cleanly from previews.
+  - **Gemini (`gemini.google.com`) live audit & fix (2026-12-17, verified up to 23 turns / 3 batches)**:
+    - **Shifted +1 answers**: `<user-query>` and `<model-response>` sit inside the **same** `.conversation-container`; old code stepped to `turnContainer.nextElementSibling`, stealing the next turn's answer for rows 1..N-1. Fixed in `window.TOC.dom.extractGeminiQueries()` (`src/store.js`) using a zero-reflow `TreeWalker` (`_normText`).
+    - **Hidden labels & answers**: `.query-text` has `<h5 class="cdk-visually-hidden">You said ...</h5>` and `.response-content` has `<h6 class="cdk-visually-hidden">Gemini said</h6>`; extracting `.query-text-line` and `message-content .markdown` / `.model-response-text` (with `[Generated image]` fallback on image-only edits) keeps previews clean.
+    - **10-turn batch loading (`<infinite-scroller data-test-id="chat-history-container" class="chat-history">`)**: On open, Gemini renders only the latest 10 `.conversation-container` items (each carrying a permanent server hex `id`), prepending older 10-turn batches (`~600–1250ms` per batch) while keeping loaded batches mounted in DOM. Added a dedicated Gemini batch loader in `C7.scan` (`80px -> rAF -> 0px` threshold-crossing pulse, exiting on `curContainers > prevContainers` rather than `scrollHeight` growth — since CSS `content-visibility: auto; contain-intrinsic-size: 500px;` triggers `scrollHeight` changes before batches arrive — and restoring the pre-scan turn only when not aborted).
+    - **Prepended-batch click drift & stale IDs**: `canPatchIncrementally` previously matched positional `toc-question-i` IDs and never updated `element.id`, leaving `#toc-question-0` pointing at the 1st item of the initial 10 turns whenever older batches prepended; additionally `behavior: "smooth"` one-shot `scrollIntoView` drifted by 1200–1700px across `content-visibility: auto` intrinsic placeholders. Keyed Gemini items by `gem-<turnContainer.id>`, synced `[data-toc-q]`/`id` anchors cleanly in `populateTOCList()` + incremental patch (preserving native IDs), deferred skipped `createTOC()` calls via `debouncedCreateTOC()`, and switched non-virtual jumps in `_navigateRow` to bounded `instant` + 2-frame settle loop.
+    - **New Chat overlay**: Fixed `main.js` router & `ui.js` `createTOC()` to remove `#toc-extension` on 0-query routes (prevents empty panel blocking `/app` composer), and fixed `createTOC(true)` resetting `.toc-count` after `C7` completion.
+    - **New React Gemini UI — dual-UI support added (2026-12-21, verified live in Firefox)**: Google is gradually rolling out a second, React/Tailwind Gemini frontend. Different profiles/sessions can receive different frontends at the same time (Firefox got the React UI while Edge still got the Angular UI). This is separate from the 2026-12-17 Angular fixes above.
+      - **Symptom**: On the React UI no `#toc-extension` was created and no `[data-toc-q]` anchors existed. `extractGeminiQueries()` returned `[]` because it only queried the Angular DOM, so `createTOC()` logged `No questions found`.
+      - **Live React DOM contract**:
+        - Prompt: `<section data-test-id="user-query">` → `[data-testid="user-prompt-content"]` (contains the prompt text in `<p>`); the query section has `aria-label="You"` / `"You (turn N)"`.
+        - Answer: `<section data-test-id="model-response">` → content inside `[data-inline-copy-host]`; response wrapper exposes `data-model-response-turn-id="r_<hex>"`.
+        - Turn wrapper: `<div id="<server hex turn id>">` containing both the `user-query` and `model-response` sections (there is no `.conversation-container`).
+        - Chat scroller: `div.base-ui-disable-scrollbar` inside `[data-test-id="chat-container"]` (there is no `infinite-scroller.chat-history`).
+        - Action/citation noise to exclude from previews: `button`, `[role="toolbar"]`, `[data-testid="chat-response-action-bar"]`, `[data-testid="image-media-container"]`, `[data-testid="response-language-live-region"]`, `[data-testid="table-more-options-button"]`, `[data-testid="response-regenerate-button"]`, `[aria-hidden="true"]`.
+      - **Old Angular contract still supported for staged rollout**: `<user-query>` / `<model-response>` custom elements inside `.conversation-container` (service hex id), `.query-text-line`, `message-content .markdown` / `.model-response-text`, `infinite-scroller.chat-history`, `.cdk-visually-hidden` labels.
+      - **Implementation**:
+        - `src/store.js` — `SELECTORS.gemini` now includes both attribute and tag selectors (`[data-test-id="user-query"]`, `[data-testid="user-query"]`, `user-query`, etc.) and both scroller candidates. `extractGeminiQueries()` uses `[data-testid="user-prompt-content"]` for prompts, `[data-inline-copy-host]` for answers, `resolveTurnContainer()` (legacy closest `.conversation-container` → nearest non-`toc-` ancestor id), and `data-model-response-turn-id` / legacy `model-response-message-content` ID fallback; skips buttons/action bars/citations.
+        - `src/virtual.js` — `findScrollContainer('gemini')` added a dedicated React branch walking `[data-test-id="chat-container"]` for the largest scrollable containing turns; Gemini C6 branch now updates existing records (`text`, `answerText`, `offsetTop`) and re-sorts; Gemini C7 branch uses `countTurns()` fallback (`turnContainer` count → `userSel` count) so batch progress works when `.conversation-container` is absent.
+        - `src/main.js` — `SITES.gemini.selectors` updated (`userMessage`, `promptInput`, `chatContainer` includes `[data-test-id="chat-container"] [class*="base-ui-disable-scrollbar"]`).
+        - `src/ui.js` needed no Gemini-specific change: `[data-toc-q]`/`toc-question-*` anchor sync and `_navigateRow()` work with the new `<section>` prompt elements.
+      - **Verification**: Live via Firefox 162 over WebDriver BiDi (Firefox profile received the React UI; Edge profile still got Angular). Tested extraction against the live React DOM: prompts and answers extracted cleanly with no action-bar/citation leaks; after reloading `dist/firefox_test` the TOC worked on the React UI. Old Angular UI was previously verified up to 23 turns / 3 batches.
+      - **Rollout note**: Keep both selector paths until Google completes the React rollout. Once the Angular UI is gone, remove the legacy `<user-query>` / `<model-response>` / `.conversation-container` / `infinite-scroller.chat-history` / `.cdk-visually-hidden` fallbacks and the `countTurns` legacy branch from `store.js` / `virtual.js` / `main.js`.
+  - **Blank gap when docking at default size / after double-click reset**: `#toc-extension ul` previously capped itself at `--toc-list-max-height` (`45vh`), while `ResizeManager` / `applyInitialPosition` patched `list.style.maxHeight = "none"` inline; double-click `resetToDefault()` → `clearSize()` stripped that inline override so subsequent docking left everything below `45vh` blank inside the `100dvh` shell. Fixed cleanly by removing `--toc-list-max-height`, setting `#toc-extension ul { flex: 1 1 auto; min-height: 0; }`, deleting all 4 `list.style.maxHeight` JS hacks in [`ui.js`](src/ui.js), and updating `restoreFloatingPosition()` to call `clearSize()` when `getSavedSize()` is `null`.
 - **Inline-important beats stylesheet-important**: `PositionManager.applyPosition/applySize`
   write inline styles with `"important"`; any CSS-state geometry (docked mode) must ALSO write
   inline-important or it silently loses. Conversely, never strip those inline styles on

@@ -1,6 +1,6 @@
-# AGENTS.md — AI Chat TOC
+# AGENTS.md — AI Chat TOC (`v2.1.0`)
 
-This document provides architectural context, critical invariants, build commands, and the standard release procedure for any AI assistant working on the **AI Chat TOC** extension codebase.
+This document provides architectural context, critical invariants, build commands, and the standard release procedure for any AI assistant working on the **AI Chat TOC - Chat Outline & Navigation** extension codebase.
 
 ---
 
@@ -11,7 +11,6 @@ This document provides architectural context, critical invariants, build command
 - **ChatGPT** (`chatgpt.com`)
 - **Claude** (`claude.ai`)
 - **Gemini** (`gemini.google.com`)
-- **Perplexity** (`perplexity.ai`)
 - **Grok** (`grok.com`)
 
 ### Dual-Manifest Packaging
@@ -34,19 +33,24 @@ AI Chat TOC/
 │   ├── virtual.js             # ChatGPT multi-strategy virtualization & precision navigator
 │   ├── store.js               # Persistent outline cache with LRU eviction
 │   ├── storage.js             # Cross-browser storage adapter (MV2 / MV3 compat)
+│   ├── background.js          # Keyboard shortcut listener (Ctrl+Shift+F, Alt+Shift+D)
 │   ├── popup.html             # Extension settings popup UI
 │   ├── popup.css              # Settings popup styling
 │   ├── popup.js               # Settings interactions & cache management
 │   ├── style.css              # TOC sidebar, docked mode, animations & scrollbar styles
 │   └── test/                  # Test harness & metrics (stripped in production builds)
+├── _locales/                  # Extension i18n bundles (en, zh_CN)
 ├── icons/                     # Extension branding icons
+├── screenshots/               # Store gallery screenshots & promo assets (excluded from zips)
 ├── manifests/                 # Platform manifest definitions
 │   ├── chrome_manifest.json   # MV3 manifest
 │   └── firefox_manifest.json  # MV2 manifest
 ├── dev.ps1                    # Local dev unpack script (outputs to dist/)
 ├── build.ps1                  # Production zip packaging script (cross-platform pwsh)
 ├── AGENTS.md                  # AI agent guidelines, invariants & release procedures (this file)
-└── README.md                  # User-facing features & documentation
+├── FINDINGS.md                # Live-verified browser discoveries & DOM notes
+├── README.md                  # User-facing features & documentation (English)
+└── README.zh-CN.md            # Simplified Chinese documentation
 ```
 
 ---
@@ -83,15 +87,19 @@ Whenever modifying code in `src/`, preserve these core rules:
    - **Distant-target jumps go through ChatGPT's own router first** (v2.0.0): `performVirtualJump` writes `?message=<uuid>` via `history.replaceState` + a synthetic `popstate`, and ChatGPT's router materializes the containing turn for ANY node id and lazy-loads every page itself (live: 265-node chat fully mounted in ~2.5–3 s, vs ~25 s under the v1.9.3 pagination hold). The scroll strategies (ratio jump → pagination hold → sweep) remain the safety net — never remove them.
    - **ALL `onUrlChange` listeners must be gated on an actual conversation-id change AND seeded with `Identity.getCurrentId()`**: `main.js` re-init, `store.js` reset, `virtual.js` nav-generation (`activeJumpToken++`), and `virtual.js` `C6.start()` (registered once, never per `start()`). Query-only writes (`?message=…`) must never kill an in-flight jump or disconnect C6; `null` ids (home / non-chat URL) still pass so chat → home → same chat re-initializes.
    - **Docked geometry, popup & overlay traps (v2.0.0)**:
-     - `applyPosition`/`applySize` write inline `"important"` styles, so docked mode (`applyDockGeometry`) must also write inline `"important"` and `clearDockGeometry` must only run on a real docked→floating transition (never on theme switches). Skip `handleWindowResize()` while docked and clear `.collapsed` on dock.
-     - Never use `<input type="color">` inside the extension popup (native OS dialog steals focus and closes Chrome/Edge popups); keep hover badge contrast on `--toc-accent-contrast` (`#toc-extension` ID specificity beats `.toc-dark`).
+     - `applyPosition`/`applySize` write inline `"important"` styles, so docked mode (`applyDockGeometry`) must also write inline `"important"` and `clearDockGeometry` must only run on a real docked→floating transition (never on theme switches). Skip `handleWindowResize()` while docked and clear `.collapsed` on dock. Docked hide/expand uses `.toc-docked-collapsed` + sibling `#toc-dock-tab` (vertically draggable, ratio stored per-site under `${storageKey}-dock-tab-y`, re-clamped on resize); `dockCollapsed` persists globally in `chrome.storage.local` across chats and sites (cleared on unpin / `resetLayout()`). Active row scroll-sync highlights `.toc-active` via capture-phase passive `scroll` + `rAF`.
+     - Outer `#toc-extension` owns height across all modes (`max-height: 70vh` floating default, saved `height` when resized, `100dvh` when docked); `#toc-extension ul` uses `flex: 1 1 auto; min-height: 0;` with **no** `max-height` cap and no `list.style.maxHeight` JS overrides (otherwise double-click `resetToDefault()` → `clearSize()` leaves `ul` clamped inside a `100dvh` docked column). `restoreFloatingPosition()` only calls `applySize()` when `getSavedSize()` exists, calling `clearSize(el)` otherwise.
+     - Never use `<input type="color">` inside the extension popup (native OS dialog steals focus and closes Chrome/Edge popups); avoid interpolated `.innerHTML` in `popup.js` (triggers Mozilla AMO `UNSAFE_VAR_ASSIGNMENT` warning); keep hover badge contrast on `--toc-accent-contrast` (`#toc-extension` ID specificity beats `.toc-dark`).
+     - All user-facing strings route through `window.tocT(key, subs, fallback)` (`src/themes.js`, `en` + `zh_CN` bundles in `_locales/`); never parse localized UI text for logic (e.g., use `dataset.scanning === '1'`). Always write staged `manifest.json` in `build.ps1` via `[System.IO.File]::WriteAllText` to avoid Windows PowerShell 5.1 UTF-8 BOMs.
      - Keep the landing highlight as a body-level `.toc-nav-flash-overlay` (never mutate host DOM) and re-query live scan/footer nodes in async callbacks across TOC rebuilds.
    - The jump uses `msg.turnId || msg.messageId` (turn-anchor uuid == the turn's `data-turn-key`); the router resolves the CONTAINING turn for assistant sub-nodes too. Success = a **stability window** (element connected + stationary ~3 checks × 140 ms, drift ≤ 4 px), never "a scroll happened". On failure the `?message=` param is scrubbed WITHOUT a second `popstate` (a second event restarts routing mid-read).
    - **A permalink dispatched within ~2 s of a SPA load lands before the router boots and is swallowed** (live 2026-11-30): `nativeStability` detects the static window signature, re-dispatches ONCE at ~3 s, and exits the native phase early at ~8 s when the router never reacted (by then C3 has usually merged, arming the fallback's ratio jump).
 9. **Scope Every Turn Query to the ACTIVE Conversation (CRITICAL — ChatGPT New UI, 2026-10)**:
    - During a chat swap ChatGPT keeps the OUTGOING thread mounted: there are **two `.thread-scroll-container` elements** (the old one hidden, `clientHeight === 0`) and a plain `document.querySelector` returns the OLD one. A document-wide `[data-turn-key]` query then absorbs the previous chat's turns into the new store — this is the "every chat adds its messages to the same TOC" bug.
    - Always resolve turns/containers via `window.TOC.dom.activeTurns()` / `window.TOC.dom.threadContainer()` ([`store.js`](src/store.js)): they match containers by the per-turn `[data-chatgpt-selection-conversation-id]`, then fall back to visibility, then newest.
-   - **Never** fall back to the unfiltered turn set when the conversation-id filter excludes everything — that fallback IS the leak. An empty result is the correct answer for "all mounted turns belong to another chat".
+      - **Never** fall back to the unfiltered turn set when the conversation-id filter excludes everything — that fallback IS the leak. An empty result is the correct answer for "all mounted turns belong to another chat".
+   - **`extractConversationId()` covers all active platforms**: `/c/<id>` (ChatGPT & Grok), `/share/<id>`, `/app/<hex>` (Gemini), `/chat/<id>` (Claude), returning `null` on home/new-chat routes (`/`, `/app`). Both `main.js` `onUrlChange` and `ui.js` `createTOC()` remove `#toc-extension` when a route has `0` queries (outside active scans) so an empty shell never blocks centered New Chat composers.
+   - **Cross-platform extractors, virtualizers & cache scoping live in `window.TOC.dom` / `StoreManager`** ([`store.js`](src/store.js)): `extractGrokQueries()` (targeting `[data-bubble-text]` and `[data-plane-row="gateway:<uuid>"]` with `translateY` offsets and `[data-response-markdown="true"]` answers), `extractClaudeQueries()` (targeting `[data-testid="transcript-row"]` / `[data-perf-row]` / `[data-cds="UserMessage"]` & `[data-cds="AssistantMessage"]` / `[data-cds="Prose"]` while excluding `[data-cds="TurnStatus"]` & `[data-cds="MessageActions"]`), and `extractGeminiQueries()` (dual-UI: old Angular `<user-query>`/`<model-response>` inside `.conversation-container`, OR new React `[data-test-id="user-query"]`/`[data-test-id="model-response"]` inside a per-turn `<div id="<hex>">` with `[data-testid="user-prompt-content"]` and `[data-inline-copy-host]`; keyed by `gem-<turnId>` and excluding `.cdk-visually-hidden` labels plus buttons/action bars/citations) use a zero-reflow `TreeWalker` (`_normText`) shared across `main.js` and `virtual.js`. Non-ChatGPT `findScrollContainer()` walks `[data-testid="transcript-list"]` ancestors on Claude, resolves the new Gemini React scroller inside `[data-test-id="chat-container"]` (falling back to legacy `infinite-scroller.chat-history`), and resolves comma-separated `SELECTORS[site].scrollContainer` candidates in priority order (preferring visible, scrollable elements, avoiding non-scrollable `[role="main"]` / sidebar scrollers). Gemini old-UI selectors can be removed once Google completes the React rollout. On non-virtualized `content-visibility: auto` threads (Gemini), `populateTOCList()`/`createTOC()` re-sync `[data-toc-q]`/`#toc-question-*` anchors cleanly across prepends and `_navigateRow()` aligns via `instant` settle frames to prevent placeholder-height drift. Persistent LRU caching (`isCacheableConversation`, `MAX_CHATS = 50`) covers ChatGPT (`/c/`, `/share/`), Grok (`/c/`, `toc_chat_grok:<convId>`), and Claude (`/chat/`, `toc_chat_claude:<convId>`); Gemini stays in-memory only.
    - `extractConversationId()` ([`store.js`](src/store.js)) must stay URL-only. A DOM fallback returns the PREVIOUS chat's id while the outgoing thread is still mounted, so `getCurrentId()` never changes and the store is never reset.
    - Any value in `SELECTORS.chatgpt` may be a bare attribute name (`convIdAttr`, `turnKeyAttr`, `unitKeyAttr`) or a full selector (`turnContainerNew`, `scrollContainerNew`). Attribute names go inside `[brackets]`; full selectors must **never** be wrapped again — `[[data-turn-key]]` throws a `SyntaxError` that aborts all of `store.js` on every no-id page load (e.g. `chatgpt.com/`), which kills `ConversationIdentity`, `StoreManager` and the router for the whole page session.
 10. **API-First Outline Source (v1.9.2)**:
@@ -152,17 +160,16 @@ The repository has an automated GitHub Actions pipeline ([`.github/workflows/rel
    - [`manifests/chrome_manifest.json`](manifests/chrome_manifest.json)
    - [`manifests/firefox_manifest.json`](manifests/firefox_manifest.json)
 
-2. **Update README.md**:
-   - Ensure the version badge (`img.shields.io/badge/version-X.Y.Z-blue`) matches the new version.
-   - Update `What's New in vX.Y` with concise highlights of changes.
+2. **Update README.md & README.zh-CN.md**:
+   - Ensure `What's New in vX.Y` has concise highlights of changes in both `README.md` and `README.zh-CN.md`. (The version badge auto-updates from the latest GitHub Release.)
 
 3. **Verify Build**:
-   Run `node --check` and `powershell -ExecutionPolicy Bypass -File .\build.ps1` to ensure archives build cleanly.
+   Run `node --check` on all `src/*.js` (including `src/background.js`) and `.\build.ps1` to ensure BOM-free archives build cleanly.
 
 4. **Commit & Push to Main**:
 
    ```bash
-   git add manifests/ README.md src/ build.ps1
+   git add manifests/ _locales/ README.md README.zh-CN.md src/ build.ps1
    git commit -m "chore: bump version to vX.Y.Z"
    git push origin main
    ```

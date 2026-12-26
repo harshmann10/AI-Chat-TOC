@@ -2,11 +2,15 @@
   <img src="./img.png" width="96" height="96" alt="AI Chat TOC Logo" style="border-radius: 20%;" />
 </p>
 
-<h1 align="center">AI Chat TOC</h1>
+<h1 align="center">AI Chat TOC — Chat Outline & Navigation</h1>
 
 <p align="center">
   <strong>Navigate long AI conversations with an instant, interactive Table of Contents sidebar.</strong><br>
-  Built for <strong>ChatGPT</strong>, <strong>Claude</strong>, <strong>Gemini</strong>, <strong>Perplexity</strong>, and <strong>Grok</strong>.
+  Built for <strong>ChatGPT</strong>, <strong>Claude</strong>, <strong>Gemini</strong>, and <strong>Grok</strong>.
+</p>
+
+<p align="center">
+  <strong>English</strong> &nbsp;|&nbsp; <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -20,15 +24,49 @@
 </p>
 
 <p align="center">
+  <a href="#-screenshots">Screenshots</a> &nbsp;•&nbsp;
   <a href="#-why-ai-chat-toc">Why TOC?</a> &nbsp;•&nbsp;
   <a href="#-supported-platforms">Platforms</a> &nbsp;•&nbsp;
   <a href="#-key-features">Key Features</a> &nbsp;•&nbsp;
   <a href="#-installation">Installation</a> &nbsp;•&nbsp;
   <a href="#%EF%B8%8F-keyboard-shortcuts">Shortcuts</a> &nbsp;•&nbsp;
   <a href="#-export-options">Export</a> &nbsp;•&nbsp;
-  <a href="#%EF%B8%8F-project-architecture">Architecture</a> &nbsp;•&nbsp;
+  <a href="#-languages">Languages</a> &nbsp;•&nbsp;
+  <a href="#-privacy--permissions">Privacy</a> &nbsp;•&nbsp;
+  <a href="#-faq">FAQ</a> &nbsp;•&nbsp;
   <a href="#-support--sponsor">Support</a>
 </p>
+
+---
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="./screenshots/01-hero-outline.png" alt="Instant Table of Contents for AI Chats" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./screenshots/02-sticky-answers.png" alt="Dock your outline, stay focused" width="100%" /><br />
+      <sub><strong>Sticky &amp; Docked Mode</strong></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./screenshots/03-search-export.png" alt="Search and export in seconds" width="100%" /><br />
+      <sub><strong>Live Search &amp; 1-Click Export</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./screenshots/04-themes-popup.png" alt="Custom Themes & Dark Mode" width="100%" /><br />
+      <sub><strong>Custom Themes &amp; Dark Mode</strong></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./screenshots/05-all-platforms.png" alt="Built for Your Favorite AI Chats" width="100%" /><br />
+      <sub><strong>Multi-Platform Support (ChatGPT, Claude, Gemini, Grok)</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -42,7 +80,7 @@ Long AI threads easily span dozens of prompts, deep problem-solving explorations
 | **DOM Virtualization Message Loss**<br>ChatGPT unmounts off-screen messages to save memory, making native browser <kbd>Ctrl</kbd>+<kbd>F</kbd> and scrolling fail on long threads. | **Virtualization Engine & Backend API Sync**<br>Hybrid scanning combines ChatGPT's conversation tree API with live DOM observers, capturing complete outlines even for unmounted turns. |
 | **Screen Clutter on Narrow Displays**<br>Static sidebars permanently consume horizontal reading space and clash with web app layouts. | **Floating, Resizable & Sticky Dock Mode**<br>Freely reposition anywhere, resize bidirectionally, minimize to a corner pill, or optionally pin to the left/right screen edge as a full-height column. |
 | **Laggy Outlines on Return**<br>Revisiting past conversations forces users to wait while the page slowly rescans and re-renders. | **Persistent Outline Cache (LRU)**<br>Chat outlines are saved locally in persistent storage, rendering instantly (< 50ms) with seamless background sync. |
-| **Fragmented Platform Navigation**<br>Every AI provider uses different layouts, and ChatGPT even deleted its own native prompt-navigation UI. | **One Unified, Polished Interface**<br>Consistent shortcuts, dark/light themes, and automatic native accent matching across all 5 major platforms. |
+| **Fragmented Platform Navigation**<br>Every AI provider uses different layouts, and ChatGPT even deleted its own native prompt-navigation UI. | **One Unified, Polished Interface**<br>Consistent shortcuts, dark/light themes, and automatic native accent matching across all 4 major platforms. |
 
 ---
 
@@ -53,10 +91,9 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 | Platform | Host URL | Accent Theme | Status |
 | :--- | :--- | :--- | :--- |
 | **ChatGPT** | `chatgpt.com` | Emerald (`#10a37f`) | ✅ Fully Supported (Virtualized UI, lazy-loaded pages & layout-agnostic scrolling) |
-| **Claude** | `claude.ai` | Sunset (`#ea580c`) | ✅ Fully Supported |
-| **Gemini** | `gemini.google.com` | Sapphire (`#4285f4`) | ✅ Fully Supported |
-| **Perplexity** | `perplexity.ai` | Teal (`#20b2aa`) | ✅ Fully Supported |
-| **Grok** | `grok.com` | Slate (`#0f172a` / `#f8fafc`) | ✅ Fully Supported |
+| **Claude** | `claude.ai` | Sunset (`#ea580c`) | ✅ Fully Supported (Virtualized UI & LRU cache) |
+| **Gemini** | `gemini.google.com` | Sapphire (`#4285f4`) | ✅ Fully Supported (Angular & React UIs) |
+| **Grok** | `grok.com` | Slate (`#0f172a` / `#f8fafc`) | ✅ Fully Supported (Virtualized UI & LRU cache) |
 
 ---
 
@@ -70,10 +107,11 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 
 ---
 
-### 2. 📌 Sticky / Docked Mode (Optional)
-- **Full-Height Edge Pinning**: Enable **Sticky / Docked Mode** in popup Settings to pin the TOC as an overlay column along the **Left** or **Right** edge of the screen.
-- **1-Click Page Toggle**: Once enabled in Settings, a pin button appears in the TOC header so you can unpin back to your saved floating position/size and re-pin in one click anytime.
-- **Zero Crowding by Default**: Disabled by default so floating-mode users keep a minimal 3-button header.
+### 2. 📌 Sticky / Docked Mode
+- **Full-Height Edge Pinning**: Click the pin button in the TOC header (or choose **Left** / **Right** in popup Settings, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) to dock the TOC as a full-height overlay column along either screen edge.
+- **Slide Drawer & Draggable Pull-Tab**: Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or click the header chevron while docked to tuck the sidebar away into a slim edge pull-tab (drag it up/down to any height — remembered per site). Hidden/open state is remembered across chats and all 4 platforms.
+- **Starts Floating, 1-Click Pin**: The pin button is visible right in the header by default so you can dock and unpin back to your saved floating position/size anytime.
+- **Minimal Mode Option**: Prefer a simpler 3-button floating header? Toggle **Sticky / Docked Mode** off anytime in popup Settings.
 
 ---
 
@@ -93,6 +131,7 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 ---
 
 ### 5. 🔍 Real-Time Search & Inline AI Answers
+- **Active Row Scroll-Sync**: Automatically highlights whichever prompt you're currently reading as you scroll through the chat.
 - **Instant Keyword Filter**: Search across your queries and AI responses in real-time.
 - **Dynamic Query Counters**: Displays live `X of Y queries` matches and empty search guidance.
 - **Inline Answer Previews**: Toggle AI response summaries directly underneath each query row in Settings.
@@ -108,15 +147,26 @@ AI Chat TOC natively adapts to each platform's design language, theme modes, and
 
 ---
 
-## 🆕 What's New in v2.0
+## 🆕 What's New in v2.1
+
+- **📌 Docked Edge Slide Drawer & Draggable Pull-Tab** — hide a docked sidebar into a slim edge pull-tab (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or header chevron) without unpinning, drag the tab vertically to reposition it (saved per site), and remember hidden/open state across chats and websites. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> unpinning now keeps the header pin button visible.
+- **📍 Scroll-Sync Active Row ("You Are Here")** — highlights the prompt currently in view as you scroll across all 4 platforms.
+- **🌐 Upgraded Cross-Platform Support** — rebuilt **Grok** & **Claude** extraction/virtualization with persistent LRU outline caching (`toc_chat_grok:*` / `toc_chat_claude:*`), added dual-UI **Gemini** support (both Angular & new React UIs) with 10-turn batch scanning, and focused the extension on the 4 core platforms.
+- **🌍 Simplified Chinese (`zh_CN`) Localization** — extension UI, popup, tooltips, export labels, and toasts automatically follow your browser language (`en` / `zh_CN`).
+- **🌓 Live System Theme & Polish** — open tabs and the popup now follow OS dark/light switches live, and dragging the custom hue slider flushes immediately if you close the popup.
+
+<details>
+<summary><strong>What's New in v2.0</strong></summary>
 
 - **⚡ Instant distant-message jumps on ChatGPT** — clicking a TOC row now hands off to ChatGPT's own permalink router (`?message=`). Messages that previously took ~25 s of page-crawling to reach now load in **~3 s**, with ChatGPT lazy-loading every missing page itself. The scroll-strategy engine remains as an automatic fallback.
-- **📌 Optional Sticky / Docked Mode** — enable in Settings to pin the TOC as a full-height left/right overlay column with a 1-click pin/unpin button in the header (replaces the retired Compact Mode).
+- **📌 Sticky / Docked Mode** — 1-click pin button in the TOC header lets you dock the TOC as a full-height left/right overlay column or unpin back to floating anytime (can also be hidden in Settings; replaces the retired Compact Mode).
 - **🎨 Redesigned Theme Picker & Custom Colors** — active-tab-aware platform pills, a live mini TOC preview, 1-click "Apply to all", dynamic popup accent colors, and an inline rainbow hue + `#HEX` custom color picker with automatic dark/light contrast tuning.
 - **⚡ Buttery Drag & Resize** — `rAF`-coalesced GPU `translate3d()` dragging with pointer capture and suspended backdrop blur during motion.
 - **🛡️ Hardened conversation API** — request deadlines now cover body downloads (not just headers), redirects to login pages are refused, and an auth-retry ladder (token refresh → workspace escalation) handles access errors instead of silently degrading to a partial outline.
 - **🎯 Smarter navigation feedback** — a stability window confirms the target turn actually landed before reporting success, a React-safe overlay highlight marks the landed turn, boundary re-pinning gets a scroll pulse that un-sticks lazy-page loading, and the directional sweep is capped against oscillation.
 - **🧭 Cleaner URLs** — permalink params are cleaned up after every jump; query-only URL changes no longer rebuild the outline.
+
+</details>
 
 ---
 
@@ -140,7 +190,8 @@ Click below to install directly from your browser's official store:
 
 ---
 
-### Manual / Developer Installation
+<details>
+<summary><strong>Manual / Developer Installation (ZIP)</strong></summary>
 
 You can also download pre-built release packages from **[GitHub Releases](https://github.com/harshmann10/AI-Chat-TOC/releases)**:
 
@@ -156,13 +207,25 @@ You can also download pre-built release packages from **[GitHub Releases](https:
 3. Click **Load Temporary Add-on...**
 4. Select `manifest.json` from the extracted folder.
 
+</details>
+
+---
+
+## 🌐 Languages
+
+The extension UI automatically follows your browser language across:
+
+- **English (`en`)** — [README.md](./README.md)
+- **简体中文 (`zh_CN`)** — [README.zh-CN.md](./README.zh-CN.md)
+
 ---
 
 ## ⌨️ Keyboard Shortcuts
 
 | Action | Windows / Linux | macOS | Configurable |
 | :--- | :--- | :--- | :--- |
-| **Toggle TOC Visibility** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | ✅ Yes |
+| **Toggle TOC Visibility** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | ✅ Yes |
+| **Toggle Docked Mode** | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> | <kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> | ✅ Yes |
 | **Clear Search / Close Menus** | <kbd>Escape</kbd> | <kbd>Escape</kbd> | — |
 
 ### Customizing Shortcuts:
@@ -182,7 +245,24 @@ Click the export button (**↓**) in the TOC header to quickly export your conve
 
 ---
 
-## 🗂️ Project Architecture
+## 🔒 Privacy & Permissions
+
+- **100% local:** No external servers, no telemetry, no analytics, and no tracking.
+- **`storage` permission:** Used solely for your theme/layout preferences and optional local LRU outline cache (`toc_chat_*`, clearable anytime from the popup).
+- **Host permissions:** Strictly limited to `chatgpt.com`, `gemini.google.com`, `claude.ai`, and `grok.com`.
+
+---
+
+## ❓ FAQ
+
+- **The TOC isn't showing after installing/updating:** Refresh your open AI chat tab once so the content script attaches. On brand-new empty chats, the panel stays hidden until your first prompt appears.
+- **Shortcut didn't trigger / conflicted with browser bookmarks:** Click the page body first, or remap shortcuts at `chrome://extensions/shortcuts` (Chrome / Edge) or `about:addons` → **Manage Extension Shortcuts** (Firefox).
+- **Can I hide the docked sidebar without unpinning?** Yes — press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or click the header chevron to tuck it into the draggable edge pull-tab.
+
+---
+
+<details>
+<summary><strong>🗂️ Project Architecture & Build Scripts</strong></summary>
 
 ```text
 AI Chat TOC/
@@ -192,7 +272,7 @@ AI Chat TOC/
 │   ├── main.js                # Platform router, lifecycle observers & SITES configurations
 │   ├── ui.js                  # TOC DOM tree, drag/resize physics, search, animations & events
 │   ├── themes.js              # Theme definitions, platform accent defaults & settings persistence
-│   ├── virtual.js             # ChatGPT multi-strategy virtualization & precision scroll engine
+│   ├── virtual.js             # Multi-platform virtualization, batch scanning & jump engine
 │   ├── store.js               # Persistent outline store, LRU caching & direction-agnostic scroller
 │   ├── storage.js             # Cross-browser storage adapter (MV2 Promise / MV3 Callback compat)
 │   ├── popup.html             # Extension settings modal UI
@@ -200,7 +280,9 @@ AI Chat TOC/
 │   ├── popup.js               # Settings interactions, theme switches & cache inspector
 │   ├── style.css              # Complete TOC sidebar styles, docked mode & keyframe animations
 │   └── test/                  # Architecture test harness (excluded from production builds)
+├── _locales/                  # Extension i18n message bundles (en, zh_CN)
 ├── icons/                     # Extension branding icons (48x48, 128x128)
+├── screenshots/               # Store gallery screenshots & promo assets (excluded from zips)
 ├── manifests/
 │   ├── chrome_manifest.json   # Manifest V3 (Chrome, Edge, Chromium)
 │   └── firefox_manifest.json  # Manifest V2 (Firefox Add-ons)
@@ -208,14 +290,9 @@ AI Chat TOC/
 ├── dev.ps1                    # Fast development builder (unpacks to dist/)
 ├── build.ps1                  # Production zip builder (strips tests & minifies)
 ├── AGENTS.md                  # Assistant guidelines, architectural invariants & release rules
-└── README.md                  # Extension documentation
+├── README.md                  # English documentation
+└── README.zh-CN.md            # Simplified Chinese documentation
 ```
-
----
-
-## 🛠️ Development & Build Scripts
-
-AI Chat TOC uses native PowerShell scripts for local development and store packaging:
 
 ### Local Development (`dev.ps1`)
 Unpacks and prepares testing builds inside `dist/`:
@@ -231,6 +308,8 @@ Packages clean, production-ready release archives:
 ./build.ps1
 ```
 Generates `chrome.zip` and `firefox.zip` in the root directory while stripping test suites (`src/test/`), developer comments, and verbose console logging.
+
+</details>
 
 ---
 
