@@ -1,8 +1,10 @@
 {
   "manifest_version": 2,
-  "name": "AI Chat TOC",
-  "version": "2.0.0",
-  "description": "Adds a Table of Contents to ChatGPT, Gemini, Perplexity, Claude, and Grok",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "version": "2.1.0",
+  "description": "__MSG_extDescription__",
   "icons": {
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
@@ -10,7 +12,6 @@
   "permissions": [
     "*://chatgpt.com/*",
     "*://gemini.google.com/*",
-    "*://www.perplexity.ai/*",
     "*://claude.ai/*",
     "*://grok.com/*",
     "storage"
@@ -25,7 +26,14 @@
         "default": "Ctrl+Shift+F",
         "mac": "MacCtrl+Shift+F"
       },
-      "description": "Toggle Table of Contents"
+      "description": "__MSG_cmdToggleToc__"
+    },
+    "toggle-docked": {
+      "suggested_key": {
+        "default": "Alt+Shift+D",
+        "mac": "Alt+Shift+D"
+      },
+      "description": "__MSG_cmdToggleDocked__"
     }
   },
   "browser_action": {
@@ -36,7 +44,6 @@
       "matches": [
         "*://chatgpt.com/*",
         "*://gemini.google.com/*",
-        "*://www.perplexity.ai/*",
         "*://claude.ai/*",
         "*://grok.com/*"
       ],

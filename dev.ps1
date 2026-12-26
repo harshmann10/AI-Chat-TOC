@@ -2,6 +2,7 @@
 
 $srcDir = "src"
 $iconsDir = "icons"
+$localesDir = "_locales"
 $manifestsDir = "manifests"
 $distDir = "dist"
 
@@ -15,9 +16,10 @@ function Create-DevFolder {
     if (Test-Path $targetPath) { Remove-Item -Path $targetPath -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $targetPath | Out-Null
     
-    # 2. Copy the source code and icons
+    # 2. Copy the source code, icons, and _locales
     if (Test-Path $srcDir) { Copy-Item -Path "$srcDir\*" -Destination $targetPath -Recurse }
     if (Test-Path $iconsDir) { Copy-Item -Path $iconsDir -Destination $targetPath -Recurse }
+    if (Test-Path $localesDir) { Copy-Item -Path $localesDir -Destination $targetPath -Recurse }
     
     # 3. Copy the specific manifest and rename it to manifest.json
     $manifestPath = "$manifestsDir\$manifestName"

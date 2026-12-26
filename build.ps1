@@ -2,6 +2,7 @@
 
 $srcDir = "src"
 $iconsDir = "icons"
+$localesDir = "_locales"
 $manifestsDir = "manifests"
 
 function Create-ExtensionZip {
@@ -25,9 +26,12 @@ function Create-ExtensionZip {
         Remove-Item -Path "$tempFolder/test" -Recurse -Force
     }
     
-    # 3. Copy the icons folder
+    # 3. Copy the icons and _locales folders
     if (Test-Path $iconsDir) {
         Copy-Item -Path $iconsDir -Destination $tempFolder -Recurse
+    }
+    if (Test-Path $localesDir) {
+        Copy-Item -Path $localesDir -Destination $tempFolder -Recurse
     }
     
     # 4. Copy the specific manifest and rename it to manifest.json at the root
@@ -46,7 +50,7 @@ function Create-ExtensionZip {
         foreach ($cs in $manifestJson.content_scripts) {
             $cs.js = @($cs.js | Where-Object { $_ -notlike 'test/*' })
         }
-        $manifestJson | ConvertTo-Json -Depth 10 | Set-Content $stagedManifest -Encoding UTF8
+        [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $tempFolder).Path "manifest.json"), ($manifestJson | ConvertTo-Json -Depth 10))
     }
 
     # 4c. PROD ONLY: strip verbose console.log / console.debug lines from staged JS.

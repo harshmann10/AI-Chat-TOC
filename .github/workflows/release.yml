@@ -64,6 +64,7 @@ jobs:
           node --check src/store.js
           node --check src/storage.js
           node --check src/popup.js
+          node --check src/background.js
 
       - name: Determine Release Details
         id: release_info
