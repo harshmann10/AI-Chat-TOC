@@ -24,6 +24,13 @@
 </p>
 
 <p align="center">
+  <a href="https://ai-chat-toc.pages.dev/"><strong>Website &amp; Interactive Demo</strong></a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/docs/">Docs</a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/privacy/">Privacy</a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/changelog/">Changelog</a>
+</p>
+
+<p align="center">
   <a href="#-screenshots">Screenshots</a> &nbsp;•&nbsp;
   <a href="#-why-ai-chat-toc">Why TOC?</a> &nbsp;•&nbsp;
   <a href="#-supported-platforms">Platforms</a> &nbsp;•&nbsp;

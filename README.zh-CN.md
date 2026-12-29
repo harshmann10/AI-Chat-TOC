@@ -24,6 +24,13 @@
 </p>
 
 <p align="center">
+  <a href="https://ai-chat-toc.pages.dev/"><strong>官网与在线演示</strong></a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/docs/">文档</a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/privacy/">隐私政策</a> &nbsp;•&nbsp;
+  <a href="https://ai-chat-toc.pages.dev/changelog/">更新日志</a>
+</p>
+
+<p align="center">
   <a href="#-截图预览">截图</a> &nbsp;•&nbsp;
   <a href="#-支持平台">平台</a> &nbsp;•&nbsp;
   <a href="#-核心功能">功能</a> &nbsp;•&nbsp;
