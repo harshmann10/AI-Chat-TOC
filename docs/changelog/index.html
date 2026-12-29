@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog — AI Chat TOC v2.1.0 &amp; v2.0.0</title>
+  <meta name="description" content="Release history for AI Chat TOC: v2.1.0 docked edge pull-tab, scroll-sync active row, rebuilt Grok and Claude support, dual-UI Gemini, and Simplified Chinese localization; plus the v2.0.0 instant distant-jump, docked mode, and theme picker redesign.">
+  <link rel="canonical" href="https://YOUR_SITE_URL/changelog/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AI Chat TOC — Changelog">
+  <meta property="og:description" content="v2.1.0: docked edge pull-tab, scroll-sync active row, upgraded Grok/Claude/Gemini support, Simplified Chinese localization. v2.0.0: instant distant jumps, sticky/docked mode, redesigned theme picker.">
+  <meta property="og:url" content="https://YOUR_SITE_URL/changelog/">
+  <meta property="og:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="AI Chat TOC Changelog">
+  <meta property="og:site_name" content="AI Chat TOC">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI Chat TOC — Changelog">
+  <meta name="twitter:description" content="v2.1.0 and v2.0.0 release notes for AI Chat TOC.">
+  <meta name="twitter:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://YOUR_SITE_URL/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://YOUR_SITE_URL/changelog/"}]}
+  </script>
+  <link rel="icon" href="../assets/favicon-48.png" sizes="48x48">
+  <link rel="apple-touch-icon" href="../assets/icon-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@1&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a class="brand" href="../" aria-label="AI Chat TOC home">
+        <img class="brand-icon" src="../assets/icon-128.png" width="28" height="28" alt="AI Chat TOC app icon">
+        <span>AI Chat TOC</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../#features">Features</a>
+        <a href="../#demo">Demo</a>
+        <a href="../docs/">Docs</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../changelog/" aria-current="page">Changelog</a>
+      </nav>
+      <div class="nav-stores" aria-label="Store users and GitHub stars">
+        <a class="store-icon-link" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener" aria-label="Chrome Web Store — 703 users" title="Chrome Web Store users"><img src="../assets/chrome.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-chrome">703</span></a>
+        <a class="store-icon-link" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener" aria-label="Firefox Add-ons — 183 users" title="Firefox Add-ons users"><img src="../assets/firefox.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-firefox">183</span></a>
+        <a class="store-icon-link" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener" aria-label="Microsoft Edge Add-ons — 195 users" title="Edge Add-ons users"><img src="../assets/edge.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-edge">195</span></a>
+        <a class="gh-pill" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener" aria-label="AI Chat TOC on GitHub — 17 stars" title="GitHub stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.6-3.9-1.6-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.9 18.3 5.2 18.3 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg><svg class="stat-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.3l-5.81 3.07 1.11-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg><span id="stat-stars">17</span></a>
+      </div>
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-menu" id="mobile-menu" data-mobile-menu aria-label="Mobile">
+      <a href="../#features">Features</a>
+      <a href="../#demo">Demo</a>
+      <a href="../docs/">Docs</a>
+      <a href="../privacy/">Privacy</a>
+      <a href="../changelog/">Changelog</a>
+      <div class="mobile-stores">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">Add to Chrome</a>
+        <a class="btn btn-outline" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox</a>
+        <a class="btn btn-outline" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Edge</a>
+        <a class="btn btn-outline" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="page-body" data-band="light">
+    <div class="container">
+      <div class="timeline">
+        <h1>Release <span class="serif-i">history.</span></h1>
+        <p class="lede lede-changelog">What changed in each AI Chat TOC release. Full binaries and notes for every version live on <a href="https://github.com/harshmann10/AI-Chat-TOC/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+
+        <section class="release" aria-labelledby="v210">
+          <div class="release-head">
+            <h2 id="v210">v2.1.0</h2>
+            <span class="release-tag">Current</span>
+          </div>
+          <ul>
+            <li><strong>Docked edge slide drawer &amp; draggable pull-tab</strong> — hide a docked sidebar into a slim edge pull-tab (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or header chevron) without unpinning, drag the tab vertically to reposition it (saved per site), and remember the hidden/open state across chats and websites. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> unpinning now keeps the header pin button visible.</li>
+            <li><strong>Scroll-sync active row (“You are here”)</strong> — highlights the prompt currently in view as you scroll, across all 4 platforms.</li>
+            <li><strong>Upgraded cross-platform support</strong> — rebuilt Grok &amp; Claude extraction/virtualization with persistent LRU outline caching (<code>toc_chat_grok:*</code> / <code>toc_chat_claude:*</code>), added dual-UI Gemini support (both Angular &amp; new React UIs) with 10-turn batch scanning, and focused the extension on the 4 core platforms.</li>
+            <li><strong>Simplified Chinese (<code>zh_CN</code>) localization</strong> — extension UI, popup, tooltips, export labels, and toasts automatically follow your browser language (<code>en</code> / <code>zh_CN</code>).</li>
+            <li><strong>Live system theme &amp; polish</strong> — open tabs and the popup now follow OS dark/light switches live, and dragging the custom hue slider flushes immediately if you close the popup.</li>
+          </ul>
+        </section>
+
+        <section class="release" aria-labelledby="v200">
+          <div class="release-head">
+            <h2 id="v200">v2.0.0</h2>
+          </div>
+          <ul>
+            <li><strong>Instant distant-message jumps on ChatGPT</strong> — clicking a TOC row now hands off to ChatGPT’s own permalink router (<code>?message=</code>). Messages that previously took ~25&nbsp;s of page-crawling now load in ~3&nbsp;s, with ChatGPT lazy-loading every missing page itself. The scroll-strategy engine remains as an automatic fallback.</li>
+            <li><strong>Sticky / Docked Mode</strong> — a 1-click pin button in the TOC header docks the TOC as a full-height left/right overlay column or unpins back to floating anytime (can also be hidden in Settings; replaces the retired Compact Mode).</li>
+            <li><strong>Redesigned theme picker &amp; custom colors</strong> — active-tab-aware platform pills, a live mini TOC preview, 1-click “Apply to all”, dynamic popup accent colors, and an inline rainbow hue + <code>#HEX</code> custom color picker with automatic dark/light contrast tuning.</li>
+            <li><strong>Buttery drag &amp; resize</strong> — <code>rAF</code>-coalesced GPU <code>translate3d()</code> dragging with pointer capture and suspended backdrop blur during motion.</li>
+            <li><strong>Hardened conversation API</strong> — request deadlines now cover body downloads (not just headers), redirects to login pages are refused, and an auth-retry ladder (token refresh → workspace escalation) handles access errors instead of silently degrading to a partial outline.</li>
+            <li><strong>Smarter navigation feedback</strong> — a stability window confirms the target turn actually landed before reporting success, a React-safe overlay highlight marks the landed turn, boundary re-pinning gets a scroll pulse that un-sticks lazy-page loading, and the directional sweep is capped against oscillation.</li>
+            <li><strong>Cleaner URLs</strong> — permalink params are cleaned up after every jump; query-only URL changes no longer rebuild the outline.</li>
+          </ul>
+        </section>
+
+        <p class="muted-note">Looking for an older release, or want the downloadable packages? See <a href="https://github.com/harshmann10/AI-Chat-TOC/releases" target="_blank" rel="noopener">all GitHub Releases</a>.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-band="dark">
+    <div class="container">
+      <div class="footer-row1">
+        <a class="footer-brand" href="../"><img src="../assets/icon-128.png" width="24" height="24" alt=""> AI Chat TOC</a>
+        <a href="../docs/">Docs</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../changelog/">Changelog</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC/issues" target="_blank" rel="noopener">Report an Issue</a>
+        <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <p class="footer-note">AI Chat TOC is an independent open-source project. Not affiliated with OpenAI, Anthropic, Google, or xAI.</p>
+    </div>
+  </footer>
+
+  <script src="../scripts/nav.js" defer></script>
+  <script src="../scripts/stats.js" defer></script>
+</body>
+</html>

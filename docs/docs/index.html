@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation — AI Chat TOC for ChatGPT, Claude, Gemini &amp; Grok</title>
+  <meta name="description" content="Install AI Chat TOC from the Chrome, Firefox, or Edge store — or load the manual ZIP build. Covers keyboard shortcuts and remapping, docked mode, export options, languages, the cache inspector, and troubleshooting.">
+  <link rel="canonical" href="https://YOUR_SITE_URL/docs/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AI Chat TOC documentation — install, shortcuts, export, troubleshooting">
+  <meta property="og:description" content="Store and manual ZIP installation, keyboard shortcuts, docked mode, export options, languages, cache inspector, and troubleshooting for AI Chat TOC.">
+  <meta property="og:url" content="https://YOUR_SITE_URL/docs/">
+  <meta property="og:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="AI Chat TOC documentation">
+  <meta property="og:site_name" content="AI Chat TOC">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI Chat TOC documentation">
+  <meta name="twitter:description" content="Install, shortcuts, docked mode, export, languages, and troubleshooting for AI Chat TOC.">
+  <meta name="twitter:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://YOUR_SITE_URL/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://YOUR_SITE_URL/docs/"}]}
+  </script>
+  <link rel="icon" href="../assets/favicon-48.png" sizes="48x48">
+  <link rel="apple-touch-icon" href="../assets/icon-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@1&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a class="brand" href="../" aria-label="AI Chat TOC home">
+        <img class="brand-icon" src="../assets/icon-128.png" width="28" height="28" alt="AI Chat TOC app icon">
+        <span>AI Chat TOC</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../#features">Features</a>
+        <a href="../#demo">Demo</a>
+        <a href="../docs/" aria-current="page">Docs</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../changelog/">Changelog</a>
+      </nav>
+      <div class="nav-stores" aria-label="Store users and GitHub stars">
+        <a class="store-icon-link" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener" aria-label="Chrome Web Store — 703 users" title="Chrome Web Store users"><img src="../assets/chrome.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-chrome">703</span></a>
+        <a class="store-icon-link" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener" aria-label="Firefox Add-ons — 183 users" title="Firefox Add-ons users"><img src="../assets/firefox.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-firefox">183</span></a>
+        <a class="store-icon-link" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener" aria-label="Microsoft Edge Add-ons — 195 users" title="Edge Add-ons users"><img src="../assets/edge.svg" width="15" height="15" alt="" aria-hidden="true"><span id="stat-edge">195</span></a>
+        <a class="gh-pill" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener" aria-label="AI Chat TOC on GitHub — 17 stars" title="GitHub stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.6-3.9-1.6-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.9 18.3 5.2 18.3 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg><svg class="stat-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.3l-5.81 3.07 1.11-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg><span id="stat-stars">17</span></a>
+      </div>
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-menu" id="mobile-menu" data-mobile-menu aria-label="Mobile">
+      <a href="../#features">Features</a>
+      <a href="../#demo">Demo</a>
+      <a href="../docs/">Docs</a>
+      <a href="../privacy/">Privacy</a>
+      <a href="../changelog/">Changelog</a>
+      <div class="mobile-stores">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">Add to Chrome</a>
+        <a class="btn btn-outline" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox</a>
+        <a class="btn btn-outline" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Edge</a>
+        <a class="btn btn-outline" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="page-body" data-band="light">
+    <div class="container docs-layout">
+      <aside class="docs-rail">
+        <nav aria-label="Documentation sections">
+          <a href="#install-stores">Install from stores</a>
+          <a href="#install-manual">Manual ZIP install</a>
+          <a href="#shortcuts">Keyboard shortcuts</a>
+          <a href="#docked">Sticky / docked mode</a>
+          <a href="#export">Export options</a>
+          <a href="#languages">Languages</a>
+          <a href="#cache">Cache inspector</a>
+          <a href="#troubleshooting">Troubleshooting</a>
+        </nav>
+      </aside>
+
+      <article class="reading">
+        <h1>AI Chat TOC <span class="serif-i">documentation.</span></h1>
+        <p class="lede lede-wide">Everything you need to install, configure, and troubleshoot AI Chat TOC on ChatGPT, Claude, Gemini, and Grok. AI Chat TOC is free and open source under the MIT License.</p>
+
+        <h2 id="install-stores">Install from browser stores</h2>
+        <p>The recommended path. Updates arrive automatically.</p>
+        <ul>
+          <li><a href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">Chrome Web Store</a> — also works in Edge, Brave, and Opera.</li>
+          <li><a href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox Add-ons</a></li>
+          <li><a href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Microsoft Edge Add-ons</a></li>
+        </ul>
+        <p>After installing, open any conversation on <code>chatgpt.com</code>, <code>claude.ai</code>, <code>gemini.google.com</code>, or <code>grok.com</code> and refresh the tab once so the content script attaches. On a brand-new empty chat the panel stays hidden until your first prompt appears.</p>
+
+        <h2 id="install-manual">Manual / developer ZIP installation</h2>
+        <p>Pre-built packages are published on <a href="https://github.com/harshmann10/AI-Chat-TOC/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+
+        <h3>Chrome, Edge, Brave, Opera (Manifest V3)</h3>
+        <ol>
+          <li>Download <code>chrome.zip</code> from the latest release and extract it.</li>
+          <li>Navigate to <code>chrome://extensions</code> in your browser.</li>
+          <li>Enable <strong>Developer mode</strong> (toggle in the top-right corner).</li>
+          <li>Click <strong>Load unpacked</strong> and select the extracted folder.</li>
+        </ol>
+        <div class="codeblock">
+          <pre id="zip-chrome-steps">1. Download chrome.zip from the latest GitHub Release and extract it.
+2. Open chrome://extensions
+3. Enable Developer mode (top-right toggle)
+4. Click "Load unpacked" and select the extracted folder</pre>
+          <button type="button" class="copy-btn" data-copy-target="#zip-chrome-steps">Copy</button>
+        </div>
+
+        <h3>Firefox (Manifest V2)</h3>
+        <ol>
+          <li>Download <code>firefox.zip</code> from the latest release and extract it.</li>
+          <li>Navigate to <code>about:debugging#/runtime/this-firefox</code>.</li>
+          <li>Click <strong>Load Temporary Add-on…</strong></li>
+          <li>Select <code>manifest.json</code> from the extracted folder.</li>
+        </ol>
+        <div class="codeblock">
+          <pre id="zip-firefox-steps">1. Download firefox.zip from the latest GitHub Release and extract it.
+2. Open about:debugging#/runtime/this-firefox
+3. Click "Load Temporary Add-on..."
+4. Select manifest.json from the extracted folder</pre>
+          <button type="button" class="copy-btn" data-copy-target="#zip-firefox-steps">Copy</button>
+        </div>
+        <div class="callout"><p>Manual installs do not auto-update. Re-download the latest release zip to upgrade, then reload the extension on the extensions page.</p></div>
+
+        <h2 id="shortcuts">Keyboard shortcuts</h2>
+        <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Windows / Linux</th><th>macOS</th><th>Configurable</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Toggle TOC visibility / tuck docked drawer</td>
+              <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td>
+              <td><kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td>Toggle docked mode</td>
+              <td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd></td>
+              <td><kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd></td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td>Clear search / close menus</td>
+              <td><kbd>Escape</kbd></td>
+              <td><kbd>Escape</kbd></td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+
+        <h3>Remapping shortcuts</h3>
+        <ul>
+          <li><strong>Chrome / Edge / Brave:</strong> navigate to <code>chrome://extensions/shortcuts</code>, find <strong>AI Chat TOC</strong>, and assign your preferred key combinations.</li>
+          <li><strong>Firefox:</strong> open <code>about:addons</code> → click the gear icon (⚙️) → select <strong>Manage Extension Shortcuts</strong>.</li>
+        </ul>
+
+        <h2 id="docked">Sticky / docked mode &amp; the pull-tab</h2>
+        <p>The TOC starts floating and draggable. Click the pin button in its header — or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>, or choose Left/Right in popup Settings — to dock it as a full-height overlay column along either screen edge. Unpinning returns it to your saved floating position and size.</p>
+        <p>While docked, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or click the header chevron to tuck the sidebar into a slim edge pull-tab. Drag the tab vertically to any height; it is remembered per site, and the hidden/open state is remembered across chats and all four platforms. Prefer a simpler 3-button floating header? Turn <strong>Sticky / Docked Mode</strong> off anytime in popup Settings.</p>
+        <p>Minimized to its corner pill, the TOC also lights an unread dot when new messages arrive; the dot clears when you expand it or switch chats.</p>
+
+        <h2 id="export">Export options</h2>
+        <p>Click the export button (↓) in the TOC header to:</p>
+        <ul>
+          <li><strong>Copy as Markdown</strong> — formatted outline with bullet links.</li>
+          <li><strong>Copy as plain text</strong> — clean indented list of questions.</li>
+          <li><strong>Download as <code>.md</code></strong> — Markdown document ready for Obsidian, Notion, or GitHub.</li>
+          <li><strong>Download as <code>.txt</code></strong> — offline plain-text file.</li>
+        </ul>
+        <p>You can also click the copy icon on any individual query or answer row to grab just that text. Inline AI answer previews can be toggled under each row in Settings, and live search filters across both prompts and answers.</p>
+
+        <h2 id="languages">Languages</h2>
+        <p>The extension UI automatically follows your browser language:</p>
+        <ul>
+          <li><strong>English (<code>en</code>)</strong></li>
+          <li><strong>简体中文 (<code>zh_CN</code>)</strong> — Simplified Chinese</li>
+        </ul>
+        <p>This covers the popup, tooltips, export labels, and toast messages. No manual language setting is required.</p>
+
+        <h2 id="cache">Cache inspector</h2>
+        <p>Visited conversation outlines are cached locally with LRU eviction, so reopening a past chat renders instantly (under 50&nbsp;ms) with background sync. Open the extension popup anytime to inspect saved chats and the storage footprint in KB, or wipe the local cache with one click. Cache entries use <code>toc_chat_*</code> keys and never leave your browser — see the <a href="../privacy/">privacy policy</a> for details.</p>
+
+        <h2 id="troubleshooting">Troubleshooting FAQ</h2>
+
+        <h3>The TOC isn’t showing after installing or updating</h3>
+        <p>Refresh your open AI chat tab once so the content script attaches. On brand-new empty chats, the panel stays hidden until your first prompt appears.</p>
+
+        <h3>A shortcut didn’t trigger, or it conflicts with a browser bookmark</h3>
+        <p>Click the page body first, then try again — or remap the shortcut at <code>chrome://extensions/shortcuts</code> (Chrome / Edge) or via <code>about:addons</code> → gear icon → <strong>Manage Extension Shortcuts</strong> (Firefox).</p>
+
+        <h3>How do I hide the docked sidebar without unpinning it?</h3>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> (Control+Shift+F on macOS) or click the header chevron to tuck it into the draggable edge pull-tab, then press the same shortcut to bring it back.</p>
+
+        <h3>Ctrl+F misses earlier messages in a long ChatGPT chat</h3>
+        <p>That is expected browser behavior: ChatGPT unmounts off-screen messages in virtualized threads. AI Chat TOC’s hybrid API + DOM scan lists every turn regardless, and distant jumps hand off to ChatGPT’s own permalink router (<code>?message=…</code>) so the target loads in about 3 seconds.</p>
+
+        <h3>Still stuck?</h3>
+        <p>Open an issue on <a href="https://github.com/harshmann10/AI-Chat-TOC/issues" target="_blank" rel="noopener">GitHub Issues</a> with your browser, platform (chatgpt.com / claude.ai / gemini.google.com / grok.com), and what you expected to happen.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-band="dark">
+    <div class="container">
+      <div class="footer-row1">
+        <a class="footer-brand" href="../"><img src="../assets/icon-128.png" width="24" height="24" alt=""> AI Chat TOC</a>
+        <a href="../docs/">Docs</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../changelog/">Changelog</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC/issues" target="_blank" rel="noopener">Report an Issue</a>
+        <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <p class="footer-note">AI Chat TOC is an independent open-source project. Not affiliated with OpenAI, Anthropic, Google, or xAI.</p>
+    </div>
+  </footer>
+
+  <script src="../scripts/nav.js" defer></script>
+  <script src="../scripts/stats.js" defer></script>
+</body>
+</html>

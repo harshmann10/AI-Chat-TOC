@@ -1,0 +1,36 @@
+# AI Chat TOC — Chat Outline & Navigation
+
+> AI Chat TOC is a free, open-source browser extension (v2.1.0, MIT License) that adds an instant, searchable, dockable Table of Contents sidebar to long AI chat conversations. It works on ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), and Grok (grok.com), in Chrome, Firefox, and Edge (plus Chromium browsers such as Brave and Opera via the Chrome build).
+
+## Problem solved
+
+Long AI threads contain dozens of prompts, and finding an earlier question means endless scrolling. Native Ctrl+F fails on ChatGPT because its virtualized UI unmounts off-screen messages to save memory. AI Chat TOC solves this with a hybrid API + DOM scan that captures every turn — mounted or not — and distant jumps that hand off to ChatGPT's own permalink router (?message=) to load a distant turn in about 3 seconds instead of ~25 seconds of page crawling, with a scroll-strategy fallback engine.
+
+## Key features
+
+- Interactive numbered outline of every prompt in a conversation, with precision one-click jumps and a brief spotlight highlight on landing.
+- Live keyword search across prompts and (optionally) AI answer previews, with a live "X of Y queries" counter and a scroll-sync "you are here" active row.
+- Floating, draggable, resizable panel; Sticky/Docked mode pins a full-height column to either screen edge (Alt+Shift+D), and a draggable edge pull-tab tucks it away without unpinning (Ctrl+Shift+F).
+- Export the outline as Markdown or plain text (copy or download .md/.txt) from the TOC header.
+- Light, Dark, and System themes with 7 curated accent palettes plus any custom #HEX color, a live mini preview, and per-platform or "apply to all" styling.
+- Persistent local LRU outline cache (toc_chat_* keys) that renders past chats in under 50 ms, inspectable and clearable from the popup.
+- English (en) and Simplified Chinese (zh_CN) UI that follows the browser locale automatically.
+- Default shortcuts: Ctrl+Shift+F toggles TOC visibility / the docked drawer; Alt+Shift+D toggles docked mode; Escape clears search and closes menus. Shortcuts are remappable in chrome://extensions/shortcuts (Chrome/Edge) or about:addons (Firefox).
+
+## Privacy guarantee
+
+100% local. No external servers, no telemetry, no analytics, no tracking, no accounts. The storage permission is used only for theme/layout preferences and the optional local outline cache. Host permissions are strictly limited to chatgpt.com, claude.ai, gemini.google.com, and grok.com. ChatGPT conversation requests stay between the user's browser and their own logged-in ChatGPT session.
+
+## Links
+
+- Website: https://YOUR_SITE_URL/
+- Documentation: https://YOUR_SITE_URL/docs/
+- Privacy policy: https://YOUR_SITE_URL/privacy/
+- Changelog: https://YOUR_SITE_URL/changelog/
+- Chrome Web Store: https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn
+- Firefox Add-ons: https://addons.mozilla.org/firefox/addon/ai-chat-toc/
+- Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb
+- GitHub repository: https://github.com/harshmann10/AI-Chat-TOC
+- GitHub releases: https://github.com/harshmann10/AI-Chat-TOC/releases/latest
+- GitHub issues: https://github.com/harshmann10/AI-Chat-TOC/issues
+- License (MIT): https://opensource.org/licenses/MIT

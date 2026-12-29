@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Chat TOC — Chat Outline &amp; Navigation for ChatGPT, Claude, Gemini &amp; Grok</title>
+  <meta name="description" content="AI Chat TOC is a free, open-source browser extension that adds a searchable, dockable outline sidebar to ChatGPT, Claude, Gemini, and Grok — with instant jumps even across virtualized threads. 100% local, zero analytics.">
+  <link rel="canonical" href="https://YOUR_SITE_URL/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AI Chat TOC — Chat Outline &amp; Navigation">
+  <meta property="og:description" content="A free, open-source browser extension that adds a searchable, dockable outline sidebar to ChatGPT, Claude, Gemini, and Grok. Jump to any prompt in seconds — even in virtualized threads.">
+  <meta property="og:url" content="https://YOUR_SITE_URL/">
+  <meta property="og:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="AI Chat TOC — instant Table of Contents sidebar for ChatGPT, Claude, Gemini, and Grok">
+  <meta property="og:site_name" content="AI Chat TOC">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI Chat TOC — Chat Outline &amp; Navigation">
+  <meta name="twitter:description" content="Free, open-source outline navigation for ChatGPT, Claude, Gemini, and Grok. 100% local, zero analytics.">
+  <meta name="twitter:image" content="https://YOUR_SITE_URL/assets/og-card.png">
+  <link rel="icon" href="assets/favicon-48.png" sizes="48x48">
+  <link rel="apple-touch-icon" href="assets/icon-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif:ital@1&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "AI Chat TOC",
+    "alternateName": "AI Chat TOC - Chat Outline & Navigation",
+    "applicationCategory": "BrowserApplication",
+    "operatingSystem": "Chrome, Firefox, Edge, Brave, Opera",
+    "softwareVersion": "2.1.0",
+    "description": "Free, open-source browser extension that adds a searchable, dockable outline sidebar to ChatGPT, Claude, Gemini, and Grok, with instant jumps even across virtualized threads.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "url": "https://YOUR_SITE_URL/",
+    "downloadUrl": "https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn",
+    "codeRepository": "https://github.com/harshmann10/AI-Chat-TOC",
+    "sameAs": [
+      "https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn",
+      "https://addons.mozilla.org/firefox/addon/ai-chat-toc/",
+      "https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb",
+      "https://github.com/harshmann10/AI-Chat-TOC"
+    ],
+    "image": "https://YOUR_SITE_URL/assets/og-card.png",
+    "releaseNotes": "https://YOUR_SITE_URL/changelog/",
+    "author": { "@type": "Person", "name": "HarshMann", "url": "https://github.com/harshmann10" },
+    "featureList": [
+      "Interactive numbered outline sidebar for ChatGPT, Claude, Gemini, and Grok",
+      "Hybrid API + DOM virtualization engine capturing unmounted turns",
+      "Instant distant jumps using ChatGPT permalink routing (?message=)",
+      "Sticky / Docked full-height edge mode with draggable pull-tab (Ctrl+Shift+F)",
+      "Real-time keyword search, inline AI answer previews, and scroll-sync active row",
+      "One-click export to Markdown (.md) and plain text (.txt)",
+      "7 curated accent palettes, custom hex picker, and Light/Dark/System themes",
+      "Persistent local LRU outline cache (< 50 ms) with popup cache inspector",
+      "Automatic English and Simplified Chinese (zh_CN) localization"
+    ],
+    "license": "https://opensource.org/licenses/MIT"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why is the TOC not showing right after installing?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Refresh your open AI chat tab once so the content script attaches. On brand-new empty chats, the panel stays hidden until your first prompt appears." }
+      },
+      {
+        "@type": "Question",
+        "name": "Does AI Chat TOC work on long ChatGPT chats where Ctrl+F fails?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. ChatGPT unmounts off-screen messages in long threads, which is why Ctrl+F misses them. AI Chat TOC combines ChatGPT's conversation API with live DOM scanning, so the outline lists every turn — and distant jumps use ChatGPT's own permalink routing (?message=) to load the target turn in about 3 seconds instead of crawling the whole thread." }
+      },
+      {
+        "@type": "Question",
+        "name": "Which browsers and AI chat platforms are supported?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Chrome, Firefox, and Edge (plus Chromium browsers such as Brave and Opera via the Chrome build), on ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), and Grok (grok.com)." }
+      },
+      {
+        "@type": "Question",
+        "name": "Is my conversation data sent to any server?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. AI Chat TOC runs 100% locally in your browser: no external servers, no telemetry, no analytics, and no tracking. The storage permission is used only for your theme and layout preferences and an optional local outline cache you can clear anytime from the popup." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I hide the docked sidebar without unpinning it?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Press Ctrl+Shift+F (Control+Shift+F on macOS) or click the header chevron while docked. The sidebar tucks into a slim edge pull-tab you can drag to any height; press the same shortcut again to bring it back. The hidden/open state is remembered across chats and sites." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I customize keyboard shortcuts?",
+        "acceptedAnswer": { "@type": "Answer", "text": "In Chrome, Edge, or Brave go to chrome://extensions/shortcuts and assign your preferred keys to AI Chat TOC. In Firefox, open about:addons, click the gear icon, and choose Manage Extension Shortcuts. Escape always clears search and closes menus." }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- 5.1 Sticky navbar — light stone frosted, NO global dark-mode toggle -->
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a class="brand" href="./" aria-label="AI Chat TOC home">
+        <img class="brand-icon" src="assets/icon-128.png" width="28" height="28" alt="AI Chat TOC app icon">
+        <span>AI Chat TOC</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#demo">Demo</a>
+        <a href="docs/">Docs</a>
+        <a href="privacy/">Privacy</a>
+        <a href="changelog/">Changelog</a>
+      </nav>
+      <div class="nav-stores" aria-label="Store users and GitHub stars">
+        <a class="store-icon-link" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener" aria-label="Chrome Web Store — 703 users" title="Chrome Web Store users">
+          <img src="assets/chrome.svg" width="15" height="15" alt="" aria-hidden="true">
+          <span id="stat-chrome">703</span>
+        </a>
+        <a class="store-icon-link" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener" aria-label="Firefox Add-ons — 183 users" title="Firefox Add-ons users">
+          <img src="assets/firefox.svg" width="15" height="15" alt="" aria-hidden="true">
+          <span id="stat-firefox">183</span>
+        </a>
+        <a class="store-icon-link" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener" aria-label="Microsoft Edge Add-ons — 195 users" title="Edge Add-ons users">
+          <img src="assets/edge.svg" width="15" height="15" alt="" aria-hidden="true">
+          <span id="stat-edge">195</span>
+        </a>
+        <a class="gh-pill" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener" aria-label="AI Chat TOC on GitHub — 17 stars" title="GitHub stars">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.6-3.9-1.6-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.9 18.3 5.2 18.3 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
+          <svg class="stat-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.3l-5.81 3.07 1.11-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+          <span id="stat-stars">17</span>
+        </a>
+      </div>
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-menu" id="mobile-menu" data-mobile-menu aria-label="Mobile">
+      <a href="#features">Features</a>
+      <a href="#demo">Demo</a>
+      <a href="docs/">Docs</a>
+      <a href="privacy/">Privacy</a>
+      <a href="changelog/">Changelog</a>
+      <div class="mobile-stores">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">Add to Chrome</a>
+        <a class="btn btn-outline" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox</a>
+        <a class="btn btn-outline" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Edge</a>
+        <a class="btn btn-outline" href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- 5.2 Hero — light stone -->
+    <section class="hero" data-band="light">
+      <div class="container hero-grid">
+        <div>
+          <a class="version-pill" href="changelog/">v2.1.0 · Free &amp; Open Source (MIT)</a>
+          <h1>An instant Table of Contents for <span class="serif-i">long AI chats.</span></h1>
+          <p class="lede">AI Chat TOC is a free, open-source browser extension that adds a searchable, dockable outline sidebar to ChatGPT, Claude, Gemini, and Grok — with instant jumps even across virtualized threads.</p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">
+              <img src="assets/chrome.svg" width="16" height="16" alt="" aria-hidden="true">
+              Add to Chrome
+            </a>
+            <a class="btn btn-outline" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox</a>
+            <a class="btn btn-outline" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Edge</a>
+          </div>
+          <div class="hero-links">
+            <a href="#demo">Try interactive demo ↓</a>
+            <a href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">View on GitHub</a>
+          </div>
+          <p class="trust-line">100% local · Zero analytics · Chrome, Firefox &amp; Edge · EN / 中文</p>
+          <div class="mobile-hero-meta" aria-label="Mobile stats and desktop share">
+            <div class="mobile-stat-row">
+              <a class="mobile-stat-pill" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener" aria-label="Chrome Web Store users"><img src="assets/chrome.svg" width="13" height="13" alt="" aria-hidden="true"><span data-stat="chrome">703</span></a>
+              <a class="mobile-stat-pill" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener" aria-label="Firefox Add-ons users"><img src="assets/firefox.svg" width="13" height="13" alt="" aria-hidden="true"><span data-stat="firefox">183</span></a>
+              <a class="mobile-stat-pill" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener" aria-label="Edge Add-ons users"><img src="assets/edge.svg" width="13" height="13" alt="" aria-hidden="true"><span data-stat="edge">195</span></a>
+              <a class="mobile-stat-pill" href="https://github.com/harshmann10/AI-Chat-TOC/stargazers" target="_blank" rel="noopener" aria-label="GitHub stars"><svg class="stat-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.3l-5.81 3.07 1.11-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg><span data-stat="stars">17</span></a>
+            </div>
+            <button type="button" class="share-desktop-btn" data-share-desktop>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              Send link to desktop
+            </button>
+          </div>
+        </div>
+        <figure class="frame-light figure-flush hero-frame-rel">
+          <picture>
+            <source srcset="assets/01-hero-outline.webp" type="image/webp">
+            <img class="zoomable" src="assets/01-hero-outline.png" width="1280" height="800" alt="Instant Table of Contents for AI chats — the AI Chat TOC outline sidebar beside a ChatGPT conversation, listing every prompt for one-click jumping" fetchpriority="high" data-lightbox="assets/01-hero-outline.png" data-lightbox-label="Zoom in on hero screenshot">
+          </picture>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 5.3 Supported platforms — light subtle -->
+    <section class="section section-compact" data-band="light-subtle" aria-label="Supported platforms">
+      <div class="container">
+        <div class="platform-strip">
+          <div class="platform-item">
+            <span class="p-name"><span class="dot dot-chatgpt" aria-hidden="true"></span>ChatGPT</span>
+            <span class="p-host">chatgpt.com</span>
+            <p class="p-note">Emerald · Virtualized UI &amp; API sync</p>
+          </div>
+          <div class="platform-item">
+            <span class="p-name"><span class="dot dot-claude" aria-hidden="true"></span>Claude</span>
+            <span class="p-host">claude.ai</span>
+            <p class="p-note">Sunset · Virtualized UI &amp; LRU cache</p>
+          </div>
+          <div class="platform-item">
+            <span class="p-name"><span class="dot dot-gemini" aria-hidden="true"></span>Gemini</span>
+            <span class="p-host">gemini.google.com</span>
+            <p class="p-note">Sapphire · Angular &amp; React UIs</p>
+          </div>
+          <div class="platform-item">
+            <span class="p-name"><span class="dot dot-grok" aria-hidden="true"></span>Grok</span>
+            <span class="p-host">grok.com</span>
+            <p class="p-note">Slate · Virtualized UI &amp; LRU cache</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.4 Interactive mini-demo — obsidian -->
+    <section class="section" data-band="dark" id="demo">
+      <div class="container">
+        <h2>Try the interactive <span class="serif-i">outline.</span></h2>
+        <p class="lede lede-demo">A working miniature of the extension, right in your browser. Switch platforms, flip the preview between Light and Dark, search, jump, dock, and export — nothing leaves this page.</p>
+
+        <div class="demo-controls">
+          <div class="ctrl-group" role="group" aria-labelledby="demo-platform-label">
+            <span class="ctrl-label" id="demo-platform-label">Platform</span>
+            <button type="button" class="chip" data-demo-platform="chatgpt" aria-pressed="true"><span class="dot dot-chatgpt-dark" aria-hidden="true"></span>ChatGPT</button>
+            <button type="button" class="chip" data-demo-platform="claude" aria-pressed="false"><span class="dot dot-claude-dark" aria-hidden="true"></span>Claude</button>
+            <button type="button" class="chip" data-demo-platform="gemini" aria-pressed="false"><span class="dot dot-gemini-dark" aria-hidden="true"></span>Gemini</button>
+            <button type="button" class="chip" data-demo-platform="grok" aria-pressed="false"><span class="dot dot-grok-dark" aria-hidden="true"></span>Grok</button>
+          </div>
+          <div class="ctrl-group" role="group" aria-labelledby="demo-theme-label">
+            <span class="ctrl-label" id="demo-theme-label">Preview</span>
+            <button type="button" class="chip chip-ghost" data-demo-theme="light" aria-pressed="false">Light</button>
+            <button type="button" class="chip chip-ghost" data-demo-theme="dark" aria-pressed="true">Dark</button>
+          </div>
+          <div class="ctrl-group">
+            <button type="button" class="chip chip-ghost" id="demo-dock-btn" aria-pressed="false">Dock</button>
+            <button type="button" class="chip chip-ghost" id="demo-answers-btn" aria-pressed="false">Show AI Answers</button>
+          </div>
+        </div>
+
+        <div id="demo-window-wrap" data-platform="chatgpt">
+        <div id="demo-window" data-platform="chatgpt" data-preview-theme="dark">
+          <div class="demo-bar">
+            <span class="traffic" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="demo-site" id="demo-site-label"><strong>ChatGPT</strong> · chatgpt.com</span>
+          </div>
+          <div class="demo-body">
+            <div id="demo-chat" tabindex="0" aria-label="Simulated AI conversation">
+              <article class="demo-msg" id="turn-1">
+                <div class="who">You</div>
+                <p class="prompt">How should I structure a small SaaS web app — frontend, API, and database?</p>
+                <p class="answer">Start with three layers: a static frontend, a thin API service, and a relational database. Keep auth in middleware so routes stay declarative.</p>
+              </article>
+              <article class="demo-msg" id="turn-2">
+                <div class="who">You</div>
+                <p class="prompt">Can you lay out a CSS grid for a dashboard with a sidebar and main column?</p>
+                <p class="answer">Use grid-template-columns: 260px 1fr inside a 100dvh shell, and let the main column own its own scroll container.</p>
+              </article>
+              <article class="demo-msg" id="turn-3">
+                <div class="who">You</div>
+                <p class="prompt">Why is my SQL query slow even with an index on the user_id column?</p>
+                <p class="answer">Check for implicit casts and leading-wildcard LIKE patterns — both silently bypass the index. EXPLAIN ANALYZE will confirm.</p>
+              </article>
+              <article class="demo-msg" id="turn-4">
+                <div class="who">You</div>
+                <p class="prompt">Walk me through a safe deployment checklist for the first release.</p>
+                <p class="answer">Freeze dependencies, run migrations on a staging copy, smoke-test auth and checkout, then ship behind a reversible deploy.</p>
+              </article>
+              <article class="demo-msg" id="turn-5">
+                <div class="who">You</div>
+                <p class="prompt">My build passes locally but fails in CI — where do I look first?</p>
+                <p class="answer">Diff the environments: Node version, environment variables, and case-sensitive paths are the usual culprits.</p>
+              </article>
+              <article class="demo-msg" id="turn-6">
+                <div class="who">You</div>
+                <p class="prompt">What tests give me the most coverage for an API like this?</p>
+                <p class="answer">Contract tests per endpoint, one database-backed integration suite, and a handful of end-to-end smoke paths.</p>
+              </article>
+              <article class="demo-msg" id="turn-7">
+                <div class="who">You</div>
+                <p class="prompt">How should I cache API responses without serving stale data?</p>
+                <p class="answer">Cache reads with short TTLs and tag-based invalidation on writes; keep the cache in-process until traffic demands Redis.</p>
+              </article>
+              <article class="demo-msg" id="turn-8">
+                <div class="who">You</div>
+                <p class="prompt">Draft a short changelog entry for this week's release.</p>
+                <p class="answer">Lead with the user-visible change, then fixes, then internal notes — one line each, newest first.</p>
+              </article>
+            </div>
+
+            <div id="demo-toc">
+              <div class="toc-head" id="demo-toc-head">
+                <span class="toc-title"><span class="dot" aria-hidden="true"></span>Outline</span>
+                <span class="export-wrap">
+                  <button type="button" class="toc-icon-btn" id="demo-export-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Export outline" title="Export">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                  </button>
+                  <span class="export-menu" id="demo-export-menu" role="menu" aria-label="Export options">
+                    <button type="button" role="menuitem" data-export="md">Copy as Markdown</button>
+                    <button type="button" role="menuitem" data-export="txt">Copy as Text</button>
+                  </span>
+                </span>
+                <button type="button" class="toc-icon-btn" id="demo-min-btn" aria-label="Minimize outline" title="Minimize">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
+              </div>
+              <div class="toc-search-wrap">
+                <label class="sr-only" for="demo-search">Search demo outline</label>
+                <input id="demo-search" type="search" placeholder="Search this outline…" autocomplete="off">
+              </div>
+              <ul id="demo-toc-list" aria-label="Demo outline rows">
+                <li><button type="button" class="toc-row active" data-turn="0" aria-label="Jump to: How should I structure a small SaaS web app — frontend, API, and database?"><span class="num" aria-hidden="true">1</span><span class="row-text"><span class="row-q">How should I structure a small SaaS web app — frontend, API, and database?</span><span class="row-a">Start with three layers: a static frontend, a thin API service, and a relational database. Keep auth in middleware so routes stay declarative.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="1" aria-label="Jump to: Can you lay out a CSS grid for a dashboard with a sidebar and main column?"><span class="num" aria-hidden="true">2</span><span class="row-text"><span class="row-q">Can you lay out a CSS grid for a dashboard with a sidebar and main column?</span><span class="row-a">Use grid-template-columns: 260px 1fr inside a 100dvh shell, and let the main column own its own scroll container.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="2" aria-label="Jump to: Why is my SQL query slow even with an index on the user_id column?"><span class="num" aria-hidden="true">3</span><span class="row-text"><span class="row-q">Why is my SQL query slow even with an index on the user_id column?</span><span class="row-a">Check for implicit casts and leading-wildcard LIKE patterns — both silently bypass the index. EXPLAIN ANALYZE will confirm.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="3" aria-label="Jump to: Walk me through a safe deployment checklist for the first release."><span class="num" aria-hidden="true">4</span><span class="row-text"><span class="row-q">Walk me through a safe deployment checklist for the first release.</span><span class="row-a">Freeze dependencies, run migrations on a staging copy, smoke-test auth and checkout, then ship behind a reversible deploy.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="4" aria-label="Jump to: My build passes locally but fails in CI — where do I look first?"><span class="num" aria-hidden="true">5</span><span class="row-text"><span class="row-q">My build passes locally but fails in CI — where do I look first?</span><span class="row-a">Diff the environments: Node version, environment variables, and case-sensitive paths are the usual culprits.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="5" aria-label="Jump to: What tests give me the most coverage for an API like this?"><span class="num" aria-hidden="true">6</span><span class="row-text"><span class="row-q">What tests give me the most coverage for an API like this?</span><span class="row-a">Contract tests per endpoint, one database-backed integration suite, and a handful of end-to-end smoke paths.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="6" aria-label="Jump to: How should I cache API responses without serving stale data?"><span class="num" aria-hidden="true">7</span><span class="row-text"><span class="row-q">How should I cache API responses without serving stale data?</span><span class="row-a">Cache reads with short TTLs and tag-based invalidation on writes; keep the cache in-process until traffic demands Redis.</span></span></button></li>
+                <li><button type="button" class="toc-row" data-turn="7" aria-label="Jump to: Draft a short changelog entry for this week's release."><span class="num" aria-hidden="true">8</span><span class="row-text"><span class="row-q">Draft a short changelog entry for this week's release.</span><span class="row-a">Lead with the user-visible change, then fixes, then internal notes — one line each, newest first.</span></span></button></li>
+              </ul>
+              <p class="toc-empty" id="demo-toc-empty" hidden>No matching queries. Clear the search to see all 8.</p>
+              <div class="toc-foot" id="demo-toc-count" aria-live="polite">8 queries</div>
+            </div>
+
+            <button type="button" class="toc-min-pill" id="demo-expand-btn" aria-label="Expand outline">
+              <span class="unread-dot" aria-hidden="true"></span> Outline · 8
+            </button>
+          </div>
+          <div class="demo-toast" id="demo-toast" role="status" aria-live="polite"></div>
+        </div>
+        </div>
+
+        <div class="demo-reset-row">
+          <button type="button" class="chip chip-ghost" id="demo-reset-btn">Reset demo</button>
+        </div>
+        <p class="demo-tip"><span class="tip-desktop">Tip: drag the floating outline by its header, or press <kbd>Dock</kbd> to pin it. The real extension remembers your layout per platform.</span><span class="tip-mobile">Tip: tap the <strong>Outline</strong> pull-tab on the right edge to open the outline, tap a prompt to jump, and watch it tuck right back out of the way.</span></p>
+      </div>
+    </section>
+
+    <!-- 5.5 Tabbed feature showcase — light stone -->
+    <section class="section" data-band="light" id="features">
+      <div class="container tour-grid">
+        <div class="tour-header-col">
+          <h2>Inside <span class="serif-i">AI Chat TOC.</span></h2>
+          <div class="tour-tabs" role="tablist" aria-label="Feature tour" data-tour-tablist>
+            <button type="button" class="tour-tab" role="tab" id="tour-tab-0" aria-selected="true" aria-controls="tour-panel-0" data-tour-tab="0">
+              <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M17.5 12h.01"/></svg>
+              Sticky &amp; Docked
+            </button>
+            <button type="button" class="tour-tab" role="tab" id="tour-tab-1" aria-selected="false" aria-controls="tour-panel-1" data-tour-tab="1" tabindex="-1">
+              <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              Search &amp; Export
+            </button>
+            <button type="button" class="tour-tab" role="tab" id="tour-tab-2" aria-selected="false" aria-controls="tour-panel-2" data-tour-tab="2" tabindex="-1">
+              <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg>
+              Themes &amp; Dark
+            </button>
+            <button type="button" class="tour-tab" role="tab" id="tour-tab-3" aria-selected="false" aria-controls="tour-panel-3" data-tour-tab="3" tabindex="-1">
+              <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/></svg>
+              All Platforms
+            </button>
+          </div>
+
+          <div class="tour-panel" role="tabpanel" id="tour-panel-0" aria-labelledby="tour-tab-0" data-tour-panel="0">
+            <h3>Pinned to the edge, out of the way</h3>
+            <p>Dock the outline as a full-height column on either screen edge, then tuck it into a slim draggable pull-tab when you need the space — without unpinning.</p>
+            <ul class="tour-specs">
+              <li>Pin / unpin in one click, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></li>
+              <li>Hide &amp; restore with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></li>
+              <li>Pull-tab height remembered per site</li>
+            </ul>
+          </div>
+          <div class="tour-panel" role="tabpanel" id="tour-panel-1" aria-labelledby="tour-tab-1" data-tour-panel="1" hidden>
+            <h3>Find it, jump to it, keep it</h3>
+            <p>Live keyword filtering across prompts and answer previews, a scroll-sync “you are here” highlight, and one-click export to Markdown or plain text.</p>
+            <ul class="tour-specs">
+              <li>Live <code>X of Y queries</code> counter while you type</li>
+              <li>Inline AI answer previews under each row</li>
+              <li>Copy as Markdown / Text, or download <code>.md</code> / <code>.txt</code></li>
+            </ul>
+          </div>
+          <div class="tour-panel" role="tabpanel" id="tour-panel-2" aria-labelledby="tour-tab-2" data-tour-panel="2" hidden>
+            <h3>Seven accents, or your own hue</h3>
+            <p>Light, Dark, and System modes with seven curated accent palettes plus any custom hex color. A live mini preview shows the result before you commit.</p>
+            <ul class="tour-specs">
+              <li>Emerald, Sapphire, Teal, Sunset, Slate, Rose, Violet</li>
+              <li>Custom <code>#HEX</code> picker with automatic contrast tuning</li>
+              <li>Per-platform or “Apply to all” in one click</li>
+            </ul>
+          </div>
+          <div class="tour-panel" role="tabpanel" id="tour-panel-3" aria-labelledby="tour-tab-3" data-tour-panel="3" hidden>
+            <h3>One outline, four AI chats</h3>
+            <p>The same shortcuts, cache, and native-feel interface on ChatGPT, Claude, Gemini, and Grok — each matched to its platform’s accent by default.</p>
+            <ul class="tour-specs">
+              <li>Identical shortcuts everywhere: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></li>
+              <li>Local LRU outline cache renders in under 50&nbsp;ms</li>
+              <li>English and Simplified Chinese UI</li>
+            </ul>
+          </div>
+
+          <div class="tour-nav">
+            <button type="button" class="tour-arrow" data-tour-prev aria-label="Previous feature">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <div class="tour-dots" data-tour-dots role="group" aria-label="Feature slides">
+              <button type="button" class="tour-dot active" aria-label="Show slide 1: Sticky &amp; Docked"></button>
+              <button type="button" class="tour-dot" aria-label="Show slide 2: Search &amp; Export"></button>
+              <button type="button" class="tour-dot" aria-label="Show slide 3: Themes &amp; Dark"></button>
+              <button type="button" class="tour-dot" aria-label="Show slide 4: All Platforms"></button>
+            </div>
+            <button type="button" class="tour-arrow" data-tour-next aria-label="Next feature">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="tour-media-col">
+          <figure class="frame-light tour-frame figure-flush">
+            <picture><source srcset="assets/02-sticky-answers.webp" type="image/webp"><img class="zoomable active" src="assets/02-sticky-answers.png" width="1280" height="800" alt="Sticky and docked mode — full-height edge docking with a draggable pull-tab, hiding with Ctrl+Shift+F" data-tour-image="0"></picture>
+            <picture><source srcset="assets/03-search-export.webp" type="image/webp"><img class="zoomable" src="assets/03-search-export.png" width="1280" height="800" alt="Search and export — live keyword filtering, inline answer previews and one-click Markdown or text export of the outline" data-tour-image="1" loading="lazy"></picture>
+            <picture><source srcset="assets/04-themes-popup.webp" type="image/webp"><img class="zoomable" src="assets/04-themes-popup.png" width="1280" height="800" alt="Themes and dark mode — seven accent palettes plus a custom hex hue picker, with Light, Dark and System modes and a live preview" data-tour-image="2" loading="lazy"></picture>
+            <picture><source srcset="assets/05-all-platforms.webp" type="image/webp"><img class="zoomable" src="assets/05-all-platforms.png" width="1280" height="800" alt="All platforms — consistent shortcuts, a local outline cache under 50 milliseconds, and a native feel on ChatGPT, Claude, Gemini and Grok" data-tour-image="3" loading="lazy"></picture>
+            <button type="button" class="zoom-btn tour-zoom-overlay" data-tour-zoom aria-label="Zoom in on the current feature screenshot"></button>
+          </figure>
+          <p class="tour-caption" data-tour-caption>Sticky and docked mode — full-height edge docking with a draggable pull-tab, hiding with Ctrl+Shift+F</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.6 Problem vs solution — light subtle -->
+    <section class="section" data-band="light-subtle">
+      <div class="container">
+        <h2 class="center-text">Why not just <kbd class="kbd-lg">Ctrl</kbd> + <kbd class="kbd-lg">F</kbd>?</h2>
+        <p class="lede lede-centered center-text">Because modern AI chats are not static pages. Three things break native find — and each has a local fix.</p>
+        <div class="why-grid">
+          <div class="why-card">
+            <span class="w-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="16" r="3"/><path d="M20.5 18.5L22 20"/></svg></span>
+            <h3>Virtualization-proof outlines</h3>
+            <p>ChatGPT unmounts off-screen messages to save memory, so native <kbd>Ctrl</kbd>+<kbd>F</kbd> simply cannot see them. A hybrid API + DOM scan captures every turn, mounted or not.</p>
+          </div>
+          <div class="why-card">
+            <span class="w-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>
+            <h3>Instant distant jumps</h3>
+            <p>Permalink routing (<code>?message=</code>) hands the jump to ChatGPT’s own router, materializing a distant turn in ~3s instead of ~25s of page crawling — with scroll strategies as fallback.</p>
+          </div>
+          <div class="why-card">
+            <span class="w-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+            <h3>Sub-second local cache</h3>
+            <p>An LRU outline cache renders past chats in under 50&nbsp;ms, and the popup lets you inspect its size or wipe it entirely — all stored locally, never uploaded.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.7 Under the hood & privacy — obsidian -->
+    <section class="section" data-band="dark">
+      <div class="container hood-grid">
+        <div>
+          <h2>Your chats stay <span class="serif-i">yours.</span></h2>
+          <ul class="hood-list">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span><strong>No external servers, no telemetry, no analytics, no tracking.</strong> The extension runs entirely inside your browser tab.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+              <span><code>storage</code> permission stores only your layout, theme, and optional local LRU cache.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              <span>Host access restricted strictly to <code>chatgpt.com</code>, <code>claude.ai</code>, <code>gemini.google.com</code>, and <code>grok.com</code>.</span>
+            </li>
+          </ul>
+          <div class="hood-links">
+            <a href="privacy/">Read privacy policy →</a>
+            <a href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">Inspect source on GitHub →</a>
+          </div>
+        </div>
+        <div class="arch-diagram" role="img" aria-label="Three-layer local architecture: the AI chat tab talks only to the AI Chat TOC extension and your browser local storage. No remote servers are involved.">
+          <div class="arch-node">
+            <span class="a-title">AI Chat Tab</span>
+            <span class="a-sub">chatgpt.com · claude.ai · gemini.google.com · grok.com</span>
+          </div>
+          <div class="arch-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18m0 0l-6-6m6 6l6-6"/></svg></div>
+          <div class="arch-node main-node">
+            <span class="a-title">AI Chat TOC</span>
+            <span class="a-sub">Hybrid API + DOM parser · UI overlay · zero remote calls</span>
+          </div>
+          <div class="arch-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18m0 0l-6-6m6 6l6-6"/></svg></div>
+          <div class="arch-node">
+            <span class="a-title">Browser Local Storage</span>
+            <span class="a-sub">Theme settings + clearable toc_chat_* LRU cache</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.8 FAQ — light stone (answers match JSON-LD word-for-word) -->
+    <section class="section" data-band="light" id="faq">
+      <div class="container">
+        <h2 class="center-text">Frequently asked <span class="serif-i">questions.</span></h2>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Why is the TOC not showing right after installing?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>Refresh your open AI chat tab once so the content script attaches. On brand-new empty chats, the panel stays hidden until your first prompt appears.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does AI Chat TOC work on long ChatGPT chats where <kbd>Ctrl</kbd>+<kbd>F</kbd> fails?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>Yes. ChatGPT unmounts off-screen messages in long threads, which is why Ctrl+F misses them. AI Chat TOC combines ChatGPT's conversation API with live DOM scanning, so the outline lists every turn — and distant jumps use ChatGPT's own permalink routing (?message=) to load the target turn in about 3 seconds instead of crawling the whole thread.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Which browsers and AI chat platforms are supported?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>Chrome, Firefox, and Edge (plus Chromium browsers such as Brave and Opera via the Chrome build), on ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), and Grok (grok.com).</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is my conversation data sent to any server?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>No. AI Chat TOC runs 100% locally in your browser: no external servers, no telemetry, no analytics, and no tracking. The storage permission is used only for your theme and layout preferences and an optional local outline cache you can clear anytime from the popup.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I hide the docked sidebar without unpinning it?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>Press Ctrl+Shift+F (Control+Shift+F on macOS) or click the header chevron while docked. The sidebar tucks into a slim edge pull-tab you can drag to any height; press the same shortcut again to bring it back. The hidden/open state is remembered across chats and sites.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I customize keyboard shortcuts?
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="faq-body"><p>In Chrome, Edge, or Brave go to chrome://extensions/shortcuts and assign your preferred keys to AI Chat TOC. In Firefox, open about:addons, click the gear icon, and choose Manage Extension Shortcuts. Escape always clears search and closes menus.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.9 Closing CTA — obsidian -->
+    <section class="section closing section-closing-tight" data-band="dark">
+      <div class="container">
+        <h2>Navigate long AI threads <span class="serif-i">without losing your place.</span></h2>
+        <p class="lede">Free, open source, and 100% local. Install it once and every long chat gets an outline.</p>
+        <div class="closing-ctas">
+          <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn" target="_blank" rel="noopener">Add to Chrome</a>
+          <a class="btn btn-outline" href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/" target="_blank" rel="noopener">Firefox</a>
+          <a class="btn btn-outline" href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb" target="_blank" rel="noopener">Edge</a>
+          <a class="btn btn-sponsor" href="https://github.com/sponsors/harshmann10" target="_blank" rel="noopener">Sponsor on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer — obsidian -->
+  <footer class="site-footer" data-band="dark">
+    <div class="container">
+      <div class="footer-row1">
+        <a class="footer-brand" href="./"><img src="assets/icon-128.png" width="24" height="24" alt=""> AI Chat TOC</a>
+        <a href="docs/">Docs</a>
+        <a href="privacy/">Privacy</a>
+        <a href="changelog/">Changelog</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/harshmann10/AI-Chat-TOC/issues" target="_blank" rel="noopener">Report an Issue</a>
+        <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <p class="footer-note">AI Chat TOC is an independent open-source project. Not affiliated with OpenAI, Anthropic, Google, or xAI.</p>
+    </div>
+  </footer>
+
+  <dialog class="lightbox-dialog" id="lightbox" aria-label="Screenshot zoom">
+    <figure class="lightbox-figure">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close zoomed screenshot">&#215;</button>
+      <div class="lightbox-img-scroll">
+        <img id="lightbox-img" width="1280" height="800" alt="" loading="lazy" decoding="async">
+      </div>
+      <figcaption class="lightbox-caption" id="lightbox-caption">Click the image, tap &#215;, or press Esc to close</figcaption>
+      </figure>
+  </dialog>
+  <script src="scripts/nav.js" defer></script>
+  <script src="scripts/tour.js" defer></script>
+  <script src="scripts/demo.js" defer></script>
+  <script src="scripts/stats.js" defer></script>
+  <script src="scripts/lightbox.js" defer></script>
+</body>
+</html>

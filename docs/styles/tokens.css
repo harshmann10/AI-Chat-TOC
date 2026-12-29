@@ -1,0 +1,97 @@
+/* AI Chat TOC — design tokens (DESIGN.md §2)
+   Locked Option B: alternating Light Stone / Obsidian bands.
+   NO global dark-mode toggle, NO prefers-color-scheme overrides. */
+:root {
+  --bg: #f8f8f7;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #efefe9;
+  --bg-nav: rgba(248, 248, 247, 0.88);
+  --fg: #111316;
+  --fg-muted: #4b5563;
+  --fg-subtle: #6b7280;
+  --border: rgba(17, 19, 22, 0.09);
+  --border-strong: rgba(17, 19, 22, 0.16);
+
+  --dark-bg: #111316;
+  --dark-elevated: #181b20;
+  --dark-subtle: #21252b;
+  --dark-fg: #f4f4f5;
+  --dark-muted: #a1a1aa;
+  --dark-border: rgba(255, 255, 255, 0.10);
+
+  --shadow-frame-light: 0 24px 60px rgba(17, 19, 22, 0.10), 0 4px 16px rgba(17, 19, 22, 0.05);
+  --shadow-frame-dark: 0 28px 70px rgba(0, 0, 0, 0.55);
+
+  --accent: #10a37f;
+  --accent-dark: #34d399;
+  --accent-soft: rgba(16, 163, 127, 0.10);
+  --accent-soft-dark: rgba(52, 211, 153, 0.12);
+  --accent-text: #047857;
+  --accent-text-dark: #6ee7b7;
+
+  --cta-bg: #111316;
+  --cta-fg: #ffffff;
+  --cta-bg-darkband: #f4f4f5;
+  --cta-fg-darkband: #111316;
+
+  /* Platform accents (src/themes.js) */
+  --plat-chatgpt: #10a37f;
+  --plat-chatgpt-dark: #34d399;
+  --plat-claude: #ea580c;
+  --plat-claude-dark: #fb923c;
+  --plat-gemini: #4285f4;
+  --plat-gemini-dark: #60a5fa;
+  --plat-grok: #0f172a;
+  --plat-grok-dark: #f8fafc;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-frame: 16px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --radius-inner: 8px;
+
+  --container: 1160px;
+  --section-pad: clamp(4.5rem, 8vw, 7rem);
+  --nav-h: 64px;
+}
+
+/* Band-scoped tokens: bands carry their own colours regardless of OS scheme. */
+[data-band="light"] {
+  --band-bg: var(--bg);
+  --band-elevated: var(--bg-elevated);
+  --band-fg: var(--fg);
+  --band-muted: var(--fg-muted);
+  --band-border: var(--border);
+  --band-accent: var(--accent);
+  --band-accent-soft: var(--accent-soft);
+  --band-accent-text: var(--accent-text);
+  background: var(--bg);
+  color: var(--fg);
+}
+[data-band="light-subtle"] {
+  --band-bg: var(--bg-subtle);
+  --band-elevated: var(--bg-elevated);
+  --band-fg: var(--fg);
+  --band-muted: var(--fg-muted);
+  --band-border: var(--border);
+  --band-accent: var(--accent);
+  --band-accent-soft: var(--accent-soft);
+  --band-accent-text: var(--accent-text);
+  background: var(--bg-subtle);
+  color: var(--fg);
+}
+[data-band="dark"] {
+  --band-bg: var(--dark-bg);
+  --band-elevated: var(--dark-elevated);
+  --band-fg: var(--dark-fg);
+  --band-muted: var(--dark-muted);
+  --band-border: var(--dark-border);
+  --band-accent: var(--accent-dark);
+  --band-accent-soft: var(--accent-soft-dark);
+  --band-accent-text: var(--accent-text-dark);
+  background: var(--dark-bg);
+  color: var(--dark-fg);
+}
