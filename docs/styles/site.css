@@ -273,6 +273,7 @@ kbd {
   border: 1px solid var(--dw-border); background: var(--dw-bg); color: var(--dw-fg);
   font-family: var(--font-sans); font-size: 0.875rem;
 }
+#demo-window :focus-visible { outline-color: var(--demo-accent); }
 #demo-search::placeholder { color: var(--dw-muted); }
 #demo-toc-list { list-style: none; margin: 0; padding: 0.4rem; overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
 .toc-row {

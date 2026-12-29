@@ -13,4 +13,4 @@ Allow: /
 User-agent: ClaudeBot
 Allow: /
 
-Sitemap: https://YOUR_SITE_URL/sitemap.xml
+Sitemap: https://ai-chat-toc.pages.dev/sitemap.xml

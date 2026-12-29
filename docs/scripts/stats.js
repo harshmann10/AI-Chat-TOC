@@ -34,6 +34,10 @@
     document.querySelectorAll(selector).forEach(function (el) {
       el.textContent = val;
       el.title = val + " " + label;
+      var link = el.closest("a");
+      if (link && link.hasAttribute("aria-label")) {
+        link.setAttribute("aria-label", label + ": " + val);
+      }
     });
   }
 

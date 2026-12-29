@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://YOUR_SITE_URL/</loc>
+    <loc>https://ai-chat-toc.pages.dev/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://YOUR_SITE_URL/docs/</loc>
+    <loc>https://ai-chat-toc.pages.dev/docs/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR_SITE_URL/privacy/</loc>
+    <loc>https://ai-chat-toc.pages.dev/privacy/</loc>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR_SITE_URL/changelog/</loc>
+    <loc>https://ai-chat-toc.pages.dev/changelog/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

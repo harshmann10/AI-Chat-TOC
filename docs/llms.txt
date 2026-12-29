@@ -23,10 +23,10 @@ Long AI threads contain dozens of prompts, and finding an earlier question means
 
 ## Links
 
-- Website: https://YOUR_SITE_URL/
-- Documentation: https://YOUR_SITE_URL/docs/
-- Privacy policy: https://YOUR_SITE_URL/privacy/
-- Changelog: https://YOUR_SITE_URL/changelog/
+- Website: https://ai-chat-toc.pages.dev/
+- Documentation: https://ai-chat-toc.pages.dev/docs/
+- Privacy policy: https://ai-chat-toc.pages.dev/privacy/
+- Changelog: https://ai-chat-toc.pages.dev/changelog/
 - Chrome Web Store: https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn
 - Firefox Add-ons: https://addons.mozilla.org/firefox/addon/ai-chat-toc/
 - Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb
