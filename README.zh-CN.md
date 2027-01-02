@@ -15,9 +15,9 @@
 
 <p align="center">
   <a href="https://github.com/harshmann10/AI-Chat-TOC/releases/latest"><img src="https://img.shields.io/github/v/release/harshmann10/AI-Chat-TOC?color=3b82f6&style=flat-square" alt="Version" /></a>
-  <a href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn"><img src="https://img.shields.io/chrome-web-store/users/ainbhafdpkbgbkcomkhkilokelolnnpn?style=flat-square&color=4285F4&logo=googlechrome&logoColor=white&label=Chrome" alt="Chrome Web Store" /></a>
-  <a href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/"><img src="https://img.shields.io/amo/users/ai-chat-toc?style=flat-square&color=FF7139&logo=firefox&logoColor=white&label=Firefox" alt="Firefox" /></a>
-  <a href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fbadgen.net%2Fedge-addons%2Fusers%2Fciclciocehhjmkknjhnpaaligmffmpcb&query=%2F%2F*%5Blocal-name()%3D'text'%5D%5Blast()%5D&label=Edge&style=flat-square&color=0078D7" alt="Edge Add-ons" /></a>
+  <a href="https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn?utm_source=github.com&amp;utm_medium=readme"><img src="https://img.shields.io/chrome-web-store/users/ainbhafdpkbgbkcomkhkilokelolnnpn?style=flat-square&color=4285F4&logo=googlechrome&logoColor=white&label=Chrome" alt="Chrome Web Store" /></a>
+  <a href="https://addons.mozilla.org/firefox/addon/ai-chat-toc/?utm_source=github.com&amp;utm_medium=readme"><img src="https://img.shields.io/amo/users/ai-chat-toc?style=flat-square&color=FF7139&logo=firefox&logoColor=white&label=Firefox" alt="Firefox" /></a>
+  <a href="https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb?utm_source=github.com&amp;utm_medium=readme"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fbadgen.net%2Fedge-addons%2Fusers%2Fciclciocehhjmkknjhnpaaligmffmpcb&query=%2F%2F*%5Blocal-name()%3D'text'%5D%5Blast()%5D&label=Edge&style=flat-square&color=0078D7" alt="Edge Add-ons" /></a>
   <a href="https://github.com/harshmann10/AI-Chat-TOC/stargazers"><img src="https://img.shields.io/github/stars/harshmann10/AI-Chat-TOC?style=flat-square&color=blue" alt="GitHub Stars" /></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="License: MIT" /></a>
   <a href="https://github.com/sponsors/harshmann10"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
@@ -108,9 +108,9 @@
 
 ## 📥 安装方式
 
-- [Chrome 网上应用店](https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn)
-- [Firefox 附加组件](https://addons.mozilla.org/firefox/addon/ai-chat-toc/)
-- [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb)
+- [Chrome 网上应用店](https://chromewebstore.google.com/detail/ai-chat-toc/ainbhafdpkbgbkcomkhkilokelolnnpn?utm_source=github.com&utm_medium=readme)
+- [Firefox 附加组件](https://addons.mozilla.org/firefox/addon/ai-chat-toc/?utm_source=github.com&utm_medium=readme)
+- [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/ai-chat-toc/ciclciocehhjmkknjhnpaaligmffmpcb?utm_source=github.com&utm_medium=readme)
 - 或前往 [GitHub Releases](https://github.com/harshmann10/AI-Chat-TOC/releases) 下载 `chrome.zip` / `firefox.zip` 手动加载。
 
 ---
